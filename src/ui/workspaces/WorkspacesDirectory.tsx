@@ -47,7 +47,7 @@ export function WorkspacesDirectory({
             A320 AeroLab — 10-Section Workspace Architecture
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Phases 1–3 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, and Interactive Cockpit & EFIS/ECAM Avionics Suite while establishing module boundaries for Phases 4–6.
+            Phases 1–4 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, Interactive Cockpit &amp; EFIS/ECAM Avionics Suite, and 6-DoF Flight Dynamics &amp; Aerodynamics Lab.
           </p>
         </div>
 
@@ -122,10 +122,25 @@ export function WorkspacesDirectory({
             </p>
           </button>
 
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('aerodynamics-lab')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 4 Active · 6-DoF &amp; Aero</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Flight Dynamics &amp; Aerodynamics Lab
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              6-DoF quaternion rigid-body physics, Airbus FBW laws, drag polar &amp; lift curve plots, and 4-force equilibrium.
+            </p>
+          </button>
+
           {PHASE_ROADMAP_ITEMS.filter(
             (item) =>
               item.workspaceId !== 'cockpit' &&
-              item.workspaceId !== 'aircraft-systems',
+              item.workspaceId !== 'aircraft-systems' &&
+              item.workspaceId !== 'aerodynamics-lab',
           ).map((item) => (
             <button
               key={item.workspaceId}

@@ -1,13 +1,14 @@
 import type { AircraftState } from '../../core/types/aircraft';
-import { FLAP_SCHEDULE, SCENARIO_PRESETS } from '../../data/variants/a320_214';
+import { SCENARIO_PRESETS } from '../../data/variants/a320_214';
 
 interface TelemetryOverlayProps {
   state: AircraftState;
 }
 
 export function TelemetryOverlay({ state }: TelemetryOverlayProps) {
-  const { atmosphere, kinematics, massBalance, surfaces, clock } = state;
+  const { atmosphere, kinematics, massBalance, surfaces, clock, flightDynamics } = state;
   const preset = SCENARIO_PRESETS[state.scenarioId];
+  const { aero } = flightDynamics;
 
   return (
     <aside
@@ -26,41 +27,35 @@ export function TelemetryOverlay({ state }: TelemetryOverlayProps) {
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono tabular-nums">
         <div>
-          <dt className="font-sans text-[11px] text-slate-400">ALT / ρ</dt>
+          <dt className="font-sans text-[11px] text-slate-400">ALT / V/S</dt>
           <dd className="text-slate-100">
             {Math.round(atmosphere.altitudeFt).toLocaleString()} ft ·{' '}
-            {atmosphere.densityKgM3.toFixed(3)}
+            {Math.round(flightDynamics.verticalSpeedFpm)} fpm
           </dd>
         </div>
         <div>
-          <dt className="font-sans text-[11px] text-slate-400">TAS / Mach</dt>
+          <dt className="font-sans text-[11px] text-slate-400">CAS / Mach</dt>
           <dd className="text-sky-400">
-            {Math.round(kinematics.tasKt)} kt · M{kinematics.mach.toFixed(2)}
+            {Math.round(kinematics.casKt)} kt · M{kinematics.mach.toFixed(2)}
           </dd>
         </div>
         <div>
-          <dt className="font-sans text-[11px] text-slate-400">MASS / CG</dt>
-          <dd className="text-slate-100">
-            {(massBalance.totalMassKg / 1000).toFixed(1)} t ·{' '}
-            {massBalance.cgPercentMac.toFixed(1)}%
+          <dt className="font-sans text-[11px] text-slate-400">AoA / n_z</dt>
+          <dd className={aero.inStall ? 'text-red-400' : 'text-emerald-400'}>
+            {kinematics.alphaDeg.toFixed(1)}° · {aero.loadFactorNz.toFixed(2)}g
           </dd>
         </div>
         <div>
-          <dt className="font-sans text-[11px] text-slate-400">FLAPS / N1</dt>
+          <dt className="font-sans text-[11px] text-slate-400">L/D / Mass</dt>
           <dd className="text-amber-400">
-            {FLAP_SCHEDULE[surfaces.flapConfig].flapDeg === 0
-              ? 'CLEAN'
-              : `CONF ${surfaces.flapConfig}`}{' '}
-            · {surfaces.n1Percent[0].toFixed(0)}%
+            {aero.liftToDrag.toFixed(1)} · {(massBalance.totalMassKg / 1000).toFixed(1)} t
           </dd>
         </div>
       </dl>
 
       <div className="mt-2.5 border-t border-slate-800 pt-2 font-mono text-[11px] text-slate-300 tabular-nums">
-        ELEC: {state.systems.electrical.buses.AC_ESS.source} · HYD:{' '}
-        {state.systems.hydraulic.availGreen ? 'G' : '-'}
-        {state.systems.hydraulic.availBlue ? 'B' : '-'}
-        {state.systems.hydraulic.availYellow ? 'Y' : '-'} · {state.systems.flightControls.activeLaw}
+        CONF {surfaces.flapConfig} · ELEC {state.systems.electrical.buses.AC_ESS.source} ·{' '}
+        {state.systems.flightControls.activeLaw}
       </div>
     </aside>
   );

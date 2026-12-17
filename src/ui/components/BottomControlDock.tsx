@@ -266,6 +266,24 @@ export function BottomControlDock({ state }: BottomControlDockProps) {
               >
                 Datum Lines
               </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  simStore.dispatch({
+                    type: 'SET_VIEW_OPTIONS',
+                    showAeroVectors: !state.viewOptions.showAeroVectors,
+                  })
+                }
+                aria-pressed={state.viewOptions.showAeroVectors}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  state.viewOptions.showAeroVectors
+                    ? 'border-emerald-500 bg-emerald-950/80 text-emerald-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                Aero Vectors
+              </button>
             </div>
           </div>
         </div>

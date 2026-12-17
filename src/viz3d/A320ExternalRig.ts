@@ -252,6 +252,11 @@ export class A320ExternalRig {
   private readonly structuralGroup = new THREE.Group();
   private readonly axesGroup = new THREE.Group();
   private readonly dimensionsGroup = new THREE.Group();
+  private readonly aeroVectorsGroup = new THREE.Group();
+  private readonly liftArrow: THREE.ArrowHelper;
+  private readonly dragArrow: THREE.ArrowHelper;
+  private readonly thrustArrow: THREE.ArrowHelper;
+  private readonly weightArrow: THREE.ArrowHelper;
   private readonly cgMarker: THREE.Mesh;
   private readonly fuelLeftMesh: THREE.Mesh;
   private readonly fuelCenterMesh: THREE.Mesh;
@@ -271,6 +276,7 @@ export class A320ExternalRig {
   private flapLeftRestX = 0;
 
   constructor(maxAnisotropy: number) {
+    this.airframeGroup.rotation.order = 'YZX';
     this.root.add(this.airframeGroup);
 
     const fuselageTex = createFuselageLiveryTexture(maxAnisotropy);
@@ -805,16 +811,67 @@ export class A320ExternalRig {
     );
     this.dimensionsGroup.visible = false;
     this.airframeGroup.add(this.dimensionsGroup);
+
+    // 8. Live 3D Aerodynamic Force Vectors (Lift, Drag, Thrust, Weight)
+    this.liftArrow = new THREE.ArrowHelper(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 0),
+      6,
+      0x10b981,
+      1.1,
+      0.55,
+    );
+    this.dragArrow = new THREE.ArrowHelper(
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 0, 0),
+      3,
+      0xf59e0b,
+      0.9,
+      0.45,
+    );
+    this.thrustArrow = new THREE.ArrowHelper(
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(0, -1.2, 0),
+      3,
+      0x38bdf8,
+      0.9,
+      0.45,
+    );
+    this.weightArrow = new THREE.ArrowHelper(
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Vector3(0, 0, 0),
+      6,
+      0xf43f5e,
+      1.1,
+      0.55,
+    );
+    this.aeroVectorsGroup.add(
+      this.liftArrow,
+      this.dragArrow,
+      this.thrustArrow,
+      this.weightArrow,
+    );
+    this.aeroVectorsGroup.visible = false;
+    this.root.add(this.aeroVectorsGroup);
   }
 
   public syncFromState(state: AircraftState, dtSec: number): void {
-    const { surfaces, kinematics, massBalance, viewOptions } = state;
+    const { surfaces, kinematics, massBalance, viewOptions, flightDynamics } = state;
 
     const groundClearance = 3.6;
-    this.airframeGroup.position.y = kinematics.onGround
-      ? surfaces.gearExtension * groundClearance
-      : 4.5;
+    const altOffset = !kinematics.onGround
+      ? 4.2
+      : surfaces.gearExtension * groundClearance;
+    this.airframeGroup.position.y = altOffset;
 
+    const baseYaw =
+      state.scenarioId === 'cruise-fl350'
+        ? 95
+        : state.scenarioId === 'approach-conf2'
+          ? 272
+          : 270;
+    const relYawDeg = ((((kinematics.eulerDeg.yaw - baseYaw) % 360) + 540) % 360) - 180;
+    this.airframeGroup.rotation.y = -THREE.MathUtils.degToRad(relYawDeg);
     this.airframeGroup.rotation.z = THREE.MathUtils.degToRad(kinematics.eulerDeg.pitch);
     this.airframeGroup.rotation.x = THREE.MathUtils.degToRad(kinematics.eulerDeg.roll);
 
@@ -918,6 +975,47 @@ export class A320ExternalRig {
 
     this.axesGroup.visible = viewOptions.showBodyAxes;
     this.dimensionsGroup.visible = viewOptions.showDimensions;
+
+    this.aeroVectorsGroup.visible = viewOptions.showAeroVectors;
+    if (viewOptions.showAeroVectors) {
+      this.aeroVectorsGroup.position.set(0, altOffset, 0);
+      const scaleVerticalForce = (newtons: number) =>
+        THREE.MathUtils.clamp((Math.max(0, newtons) / 1000) / 100, 1.2, 8.2);
+      const scaleAxialForce = (newtons: number) =>
+        newtons < 500
+          ? 0.4
+          : THREE.MathUtils.clamp((newtons / 1000) / 18, 2.2, 11.5);
+
+      const euler = this.airframeGroup.rotation;
+      const liftDir = new THREE.Vector3(0, 1, 0).applyEuler(euler).normalize();
+      const dragDir = new THREE.Vector3(-1, 0, 0).applyEuler(euler).normalize();
+      const thrustDir = new THREE.Vector3(1, 0, 0).applyEuler(euler).normalize();
+
+      const liftAnchor = new THREE.Vector3(0, 2.05, 0).applyEuler(euler);
+      const weightAnchor = new THREE.Vector3(0, -2.05, 0);
+      const thrustAnchor = new THREE.Vector3(19.0, 0, 0).applyEuler(euler);
+      const dragAnchor = new THREE.Vector3(-19.0, 0.35, 0).applyEuler(euler);
+
+      const liftLen = scaleVerticalForce(flightDynamics.aero.liftN);
+      const weightLen = scaleVerticalForce(flightDynamics.aero.weightN);
+      const thrustLen = scaleAxialForce(flightDynamics.aero.thrustN);
+      const dragLen = scaleAxialForce(flightDynamics.aero.dragN);
+
+      this.liftArrow.position.copy(liftAnchor);
+      this.liftArrow.setDirection(liftDir);
+      this.liftArrow.setLength(liftLen, Math.min(1.4, liftLen * 0.25), 0.65);
+
+      this.weightArrow.position.copy(weightAnchor);
+      this.weightArrow.setLength(weightLen, Math.min(1.4, weightLen * 0.25), 0.65);
+
+      this.thrustArrow.position.copy(thrustAnchor);
+      this.thrustArrow.setDirection(thrustDir);
+      this.thrustArrow.setLength(thrustLen, Math.min(1.3, thrustLen * 0.28), 0.6);
+
+      this.dragArrow.position.copy(dragAnchor);
+      this.dragArrow.setDirection(dragDir);
+      this.dragArrow.setLength(dragLen, Math.min(1.3, dragLen * 0.28), 0.6);
+    }
   }
 
   public dispose(): void {

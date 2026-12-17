@@ -36,6 +36,8 @@ export interface EfisTelemetry {
   fdRollDeg: number;
   ilsLocDots: number;
   ilsGsDots: number;
+  alphaProtActive: boolean;
+  inStall: boolean;
   fma: FmaState;
 }
 
@@ -296,6 +298,12 @@ export function computeEfisTelemetry(state: AircraftState): EfisTelemetry {
   const ilsLocDots = fcu.lsOn ? clamp(-hdgErr / 5, -2.5, 2.5) : 0;
   const ilsGsDots = fcu.lsOn ? clamp((atmosphere.altitudeFt - 2500) / 350, -2.5, 2.5) : 0;
 
+  const liveVsFpm = kinematics.onGround
+    ? 0
+    : state.flightDynamics.physicsEnabled
+      ? Math.round(state.flightDynamics.verticalSpeedFpm)
+      : fcu.vsFpm;
+
   return {
     airspeedValid,
     attitudeValid,
@@ -307,7 +315,7 @@ export function computeEfisTelemetry(state: AircraftState): EfisTelemetry {
     headingDeg,
     pitchDeg: kinematics.eulerDeg.pitch,
     rollDeg: kinematics.eulerDeg.roll,
-    vsFpm: kinematics.onGround ? 0 : fcu.vsFpm,
+    vsFpm: liveVsFpm,
     vlsKt,
     vfeKt,
     vMaxKt,
@@ -319,6 +327,8 @@ export function computeEfisTelemetry(state: AircraftState): EfisTelemetry {
     fdRollDeg,
     ilsLocDots,
     ilsGsDots,
+    alphaProtActive: state.flightDynamics.aero.alphaProtActive,
+    inStall: state.flightDynamics.aero.inStall,
     fma: computeFmaState(state),
   };
 }

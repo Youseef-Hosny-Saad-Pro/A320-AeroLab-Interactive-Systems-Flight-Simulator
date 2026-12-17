@@ -20,6 +20,11 @@ import {
   FLAP_SCHEDULE,
   SCENARIO_PRESETS,
 } from '../data/variants/a320_214';
+import { computeLevelTrim } from './dynamics/aeroModel';
+import {
+  createInitialFlightDynamicsState,
+  stepFlightDynamics,
+} from './dynamics/flightDynamics';
 import { createInitialSystemsState, stepAllSystems } from './systems';
 
 const FIXED_DT_SEC = 1 / 60;
@@ -107,10 +112,38 @@ export function createInitialAircraftState(
   const casKt = tasToCasKt(tasKt, atm);
   const mach = knotsToMps(tasKt) / atm.speedOfSoundMps;
   const dynamicPressurePa = computeDynamicPressurePa(tasKt, atm.densityKgM3);
-  const pitchRad = (preset.pitchDeg * Math.PI) / 180;
   const flapMeta = FLAP_SCHEDULE[preset.flapConfig];
+  const massBalance = computeMassBalance(
+    preset.payloadKg,
+    preset.fuelWingLeftKg,
+    preset.fuelCenterKg,
+    preset.fuelWingRightKg,
+  );
+  const yawDeg =
+    scenarioId === 'cruise-fl350' ? 95 : scenarioId === 'approach-conf2' ? 272 : 270;
 
-  return {
+  // For steady cruise preset, initialize exact 1g level trim alpha & pitch
+  let alphaDeg = preset.alphaDeg;
+  let pitchDeg = preset.pitchDeg;
+  if (scenarioId === 'cruise-fl350') {
+    const trim = computeLevelTrim({
+      massKg: massBalance.totalMassKg,
+      dynamicPressurePa,
+      mach,
+      flapDeg: flapMeta.flapDeg,
+      slatDeg: flapMeta.slatDeg,
+      gearExtension: preset.gearExtended ? 1 : 0,
+      cgPercentMac: massBalance.cgPercentMac,
+    });
+    alphaDeg = trim.alphaDeg;
+    pitchDeg = trim.alphaDeg;
+  }
+
+  const pitchRad = (pitchDeg * Math.PI) / 180;
+  const yawRad = (yawDeg * Math.PI) / 180;
+  const alphaRad = (alphaDeg * Math.PI) / 180;
+
+  const baseState: Omit<AircraftState, 'flightDynamics'> = {
     variantId: 'a320-214-cfm56',
     scenarioId,
     clock: {
@@ -123,25 +156,20 @@ export function createInitialAircraftState(
     kinematics: {
       positionNedM: { x: 0, y: 0, z: -atm.altitudeM },
       velocityBodyMps: {
-        x: knotsToMps(tasKt) * Math.cos((preset.alphaDeg * Math.PI) / 180),
+        x: knotsToMps(tasKt) * Math.cos(alphaRad),
         y: 0,
-        z: knotsToMps(tasKt) * Math.sin((preset.alphaDeg * Math.PI) / 180),
+        z: knotsToMps(tasKt) * Math.sin(alphaRad),
       },
-      orientation: quatFromEuler(0, pitchRad, 0),
-      eulerDeg: { roll: 0, pitch: preset.pitchDeg, yaw: 0 },
+      orientation: quatFromEuler(0, pitchRad, yawRad),
+      eulerDeg: { roll: 0, pitch: pitchDeg, yaw: yawDeg },
       onGround: preset.onGround,
       tasKt,
       casKt,
       mach,
       dynamicPressurePa,
-      alphaDeg: preset.alphaDeg,
+      alphaDeg,
     },
-    massBalance: computeMassBalance(
-      preset.payloadKg,
-      preset.fuelWingLeftKg,
-      preset.fuelCenterKg,
-      preset.fuelWingRightKg,
-    ),
+    massBalance,
     surfaces: {
       flapConfig: preset.flapConfig,
       flapDeg: flapMeta.flapDeg,
@@ -160,7 +188,13 @@ export function createInitialAircraftState(
       xrayMode: false,
       showBodyAxes: false,
       showDimensions: false,
+      showAeroVectors: false,
     },
+  };
+
+  return {
+    ...baseState,
+    flightDynamics: createInitialFlightDynamicsState(baseState),
   };
 }
 
@@ -232,6 +266,15 @@ export class SimulationKernel {
         );
         this.state.kinematics.positionNedM.z = -atm.altitudeM;
         this.state.kinematics.onGround = atm.altitudeFt <= 100 && tasKt < 40;
+        const alphaRad = (this.state.kinematics.alphaDeg * Math.PI) / 180;
+        const tasMps = knotsToMps(tasKt);
+        this.state.kinematics.velocityBodyMps = {
+          x: tasMps * Math.cos(alphaRad),
+          y: 0,
+          z: tasMps * Math.sin(alphaRad),
+        };
+        this.state.flightDynamics.bodyRatesDegPerSec = { p: 0, q: 0, r: 0 };
+        stepFlightDynamics(this.state, 0);
         harmonizeSystems = true;
         break;
       }
@@ -247,6 +290,7 @@ export class SimulationKernel {
           cmd.fuelWingRightKg ?? mb.fuelWingRightKg,
           this.cgShiftPct,
         );
+        stepFlightDynamics(this.state, 0);
         harmonizeSystems = true;
         break;
       }
@@ -292,7 +336,71 @@ export class SimulationKernel {
           ...(cmd.xrayMode !== undefined ? { xrayMode: cmd.xrayMode } : {}),
           ...(cmd.showBodyAxes !== undefined ? { showBodyAxes: cmd.showBodyAxes } : {}),
           ...(cmd.showDimensions !== undefined ? { showDimensions: cmd.showDimensions } : {}),
+          ...(cmd.showAeroVectors !== undefined
+            ? { showAeroVectors: cmd.showAeroVectors }
+            : {}),
         };
+        break;
+      }
+      case 'SET_FLIGHT_DYNAMICS': {
+        const fd = this.state.flightDynamics;
+        const kin = this.state.kinematics;
+        if (cmd.physicsEnabled !== undefined) {
+          fd.physicsEnabled = cmd.physicsEnabled;
+        }
+        if (cmd.action === 'trim' && !kin.onGround) {
+          const trim = computeLevelTrim({
+            massKg: this.state.massBalance.totalMassKg,
+            dynamicPressurePa: kin.dynamicPressurePa,
+            mach: kin.mach,
+            flapDeg: this.state.surfaces.flapDeg,
+            slatDeg: this.state.surfaces.slatDeg,
+            gearExtension: this.state.surfaces.gearExtension,
+            cgPercentMac: this.state.massBalance.cgPercentMac,
+          });
+          const alphaRad = (trim.alphaDeg * Math.PI) / 180;
+          const yawRad = (kin.eulerDeg.yaw * Math.PI) / 180;
+          const tasMps = knotsToMps(kin.tasKt);
+          kin.alphaDeg = trim.alphaDeg;
+          kin.eulerDeg = { roll: 0, pitch: trim.alphaDeg, yaw: kin.eulerDeg.yaw };
+          kin.orientation = quatFromEuler(0, alphaRad, yawRad);
+          kin.velocityBodyMps = {
+            x: tasMps * Math.cos(alphaRad),
+            y: 0,
+            z: tasMps * Math.sin(alphaRad),
+          };
+          fd.bodyRatesDegPerSec = { p: 0, q: 0, r: 0 };
+          fd.thsTrimDeg = trim.thsTrimDeg;
+          fd.verticalSpeedFpm = 0;
+          fd.flightPathAngleDeg = 0;
+          sys.flightControls.sidestick = { pitch: 0, roll: 0 };
+          stepFlightDynamics(this.state, 0);
+        } else if (cmd.action === 'pitch-pulse' && !kin.onGround) {
+          fd.bodyRatesDegPerSec.q += 4.5;
+        } else if (cmd.action === 'roll-bank-25' && !kin.onGround) {
+          sys.avionics.ap1Engaged = false;
+          const rollDeg = 25;
+          kin.eulerDeg.roll = rollDeg;
+          kin.orientation = quatFromEuler(
+            (rollDeg * Math.PI) / 180,
+            (kin.eulerDeg.pitch * Math.PI) / 180,
+            (kin.eulerDeg.yaw * Math.PI) / 180,
+          );
+          stepFlightDynamics(this.state, 0);
+        } else if (cmd.action === 'reset-runway') {
+          const prevView = this.state.viewOptions;
+          const prevRunning = this.state.clock.running;
+          this.cgShiftPct = 0;
+          this.surfacePreviewBypass = false;
+          this.n1PreviewOverride = false;
+          this.state = createInitialAircraftState('takeoff-hold-rwy');
+          this.state.viewOptions = { ...prevView };
+          this.state.clock.running = prevRunning;
+          this.targetFlapDeg = this.state.surfaces.flapDeg;
+          this.targetSlatDeg = this.state.surfaces.slatDeg;
+          this.targetGearExtension = this.state.surfaces.gearExtension;
+          harmonizeSystems = true;
+        }
         break;
       }
       case 'SYS_ELEC_SWITCH': {
@@ -699,6 +807,8 @@ export class SimulationKernel {
     if (gearCanMove) {
       s.gearExtension = moveToward(s.gearExtension, this.targetGearExtension, 0.18 * dt);
     }
+
+    stepFlightDynamics(this.state, dt);
   }
 }
 

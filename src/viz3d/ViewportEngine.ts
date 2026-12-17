@@ -93,6 +93,7 @@ export class ViewportEngine {
   private readonly controls: OrbitControls;
   private readonly rig: A320ExternalRig;
   private readonly apronMesh: THREE.Mesh;
+  private readonly apronTex: THREE.CanvasTexture;
   private readonly contactShadow: THREE.Mesh;
   private readonly isSoftwareGl: boolean;
   private readonly getState: () => AircraftState;
@@ -106,8 +107,6 @@ export class ViewportEngine {
   private frameId = 0;
   private disposed = false;
   private lastTimeMs = performance.now();
-  private renderBusy = false;
-  private renderDirty = false;
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   constructor(options: {
@@ -169,9 +168,6 @@ export class ViewportEngine {
     this.controls.addEventListener('start', () => {
       this.activeCameraTransition = false;
     });
-    this.controls.addEventListener('change', () => {
-      this.requestRender();
-    });
 
     // Three-point studio/outdoor contrast lighting
     const hemi = new THREE.HemisphereLight(0x9bd2ff, 0x263244, 0.85);
@@ -200,19 +196,19 @@ export class ViewportEngine {
 
     // Ground Apron Disc
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    const apronTex = createApronTexture(maxAniso);
+    this.apronTex = createApronTexture(maxAniso);
     const apronGeo = new THREE.CircleGeometry(190, 48);
     apronGeo.rotateX(-Math.PI / 2);
     const apronMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      map: apronTex,
+      map: this.apronTex,
       roughness: 0.88,
       metalness: 0.04,
     });
     this.apronMesh = new THREE.Mesh(apronGeo, apronMat);
     this.apronMesh.receiveShadow = true;
     this.scene.add(this.apronMesh);
-    this.disposables.push(apronTex, apronGeo, apronMat);
+    this.disposables.push(this.apronTex, apronGeo, apronMat);
 
     // Soft radial contact shadow under aircraft
     const shadowTex = createContactShadowTexture();
@@ -258,7 +254,6 @@ export class ViewportEngine {
 
   private handleContextRestored = (): void => {
     this.onContextLostCallback?.(false);
-    this.requestRender();
   };
 
   private handleResize = (): void => {
@@ -268,7 +263,6 @@ export class ViewportEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.requestRender();
   };
 
   public resize(): void {
@@ -281,7 +275,6 @@ export class ViewportEngine {
     this.targetLookAt.set(...cfg.target);
     this.activeCameraTransition = true;
     this.lastPreset = preset;
-    this.requestRender();
   }
 
   private syncPresetFromState(state: AircraftState, immediate = false): void {
@@ -322,29 +315,6 @@ export class ViewportEngine {
     this.frameId = window.setTimeout(poll, 5);
   }
 
-  private requestRender(): void {
-    if (this.disposed) return;
-    if (this.renderBusy) {
-      this.renderDirty = true;
-      return;
-    }
-    this.renderBusy = true;
-    this.frameId = requestAnimationFrame(() => {
-      if (this.disposed) return;
-      this.renderDirty = false;
-      this.controls.update();
-      this.renderer.render(this.scene, this.camera);
-      const done = () => {
-        this.renderBusy = false;
-        if (this.renderDirty && !this.disposed) {
-          this.requestRender();
-        }
-      };
-      if (this.isSoftwareGl) this.afterDraw(done);
-      else done();
-    });
-  }
-
   private scheduleNextTick(): void {
     if (this.disposed) return;
     if (this.isSoftwareGl) {
@@ -382,6 +352,10 @@ export class ViewportEngine {
     this.controls.update();
     this.apronMesh.visible = state.kinematics.onGround;
     this.contactShadow.visible = state.kinematics.onGround;
+    if (state.kinematics.onGround) {
+      // Tile scale: 380m diameter / 16 repeats = 23.75m per UV repeat
+      this.apronTex.offset.y = -(state.flightDynamics.runwayDistanceM / 23.75) % 1;
+    }
     this.rig.syncFromState(state, state.clock.running ? elapsedSec * state.clock.timeScale : 0);
 
     this.renderer.render(this.scene, this.camera);

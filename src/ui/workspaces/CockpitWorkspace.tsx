@@ -37,9 +37,10 @@ const DETENT_STEPS: ThrustDetent[] = ['REV', 'IDLE', 'CL', 'FLX', 'TOGA'];
 
 interface CockpitWorkspaceProps {
   state: AircraftState;
+  onOpenAeroLab?: () => void;
 }
 
-export function CockpitWorkspace({ state }: CockpitWorkspaceProps) {
+export function CockpitWorkspace({ state, onOpenAeroLab }: CockpitWorkspaceProps) {
   const [cameraPreset, setCameraPreset] = useState<CockpitCameraId>('capt-eye');
   const [layoutMode, setLayoutMode] = useState<CockpitLayoutMode>('split');
 
@@ -183,6 +184,15 @@ export function CockpitWorkspace({ state }: CockpitWorkspaceProps) {
           >
             Approach CONF 2
           </button>
+          {onOpenAeroLab && (
+            <button
+              type="button"
+              onClick={onOpenAeroLab}
+              className="rounded-md border border-sky-500/40 bg-[#0b111a] px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-950/60 whitespace-nowrap"
+            >
+              Aero Lab
+            </button>
+          )}
         </div>
       </section>
 

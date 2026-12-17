@@ -114,6 +114,11 @@ class SimStore {
         },
         faults: { ...sys.faults },
       },
+      flightDynamics: {
+        ...s.flightDynamics,
+        bodyRatesDegPerSec: { ...s.flightDynamics.bodyRatesDegPerSec },
+        aero: { ...s.flightDynamics.aero },
+      },
       viewOptions: { ...s.viewOptions },
     };
   }

@@ -112,10 +112,10 @@ export const PHASE_ROADMAP_ITEMS: PhaseReadinessInfo[] = [
   },
   {
     workspaceId: 'aerodynamics-lab',
-    title: 'Aerodynamics & Wind-Tunnel Lab',
-    phase: 'Phase 6',
-    summary: '3D airflow particles, Cp wing heatmap, wingtip vortices, separation & CL/CD polars.',
-    dependsOn: 'Phase 4 AeroModel & Three.js Overlay Engine',
+    title: 'Flight Dynamics & Aerodynamics Lab',
+    phase: 'Phase 4',
+    summary: '6-DoF quaternion rigid-body dynamics, Airbus FBW normal/direct laws, CL/CD polars & CG static margin.',
+    dependsOn: 'Phase 4 AeroModel & FlightDynamics Integrator',
   },
   {
     workspaceId: 'propulsion-lab',

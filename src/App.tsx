@@ -5,6 +5,7 @@ import { BottomControlDock } from './ui/components/BottomControlDock';
 import { TelemetryOverlay } from './ui/components/TelemetryOverlay';
 import { ViewportCanvas } from './ui/components/ViewportCanvas';
 import { CockpitWorkspace } from './ui/workspaces/CockpitWorkspace';
+import { FlightDynamicsWorkspace } from './ui/workspaces/FlightDynamicsWorkspace';
 import { IsaMassWorkspace } from './ui/workspaces/IsaMassWorkspace';
 import { ReferenceWorkspace } from './ui/workspaces/ReferenceWorkspace';
 import { SystemsLabWorkspace } from './ui/workspaces/SystemsLabWorkspace';
@@ -42,6 +43,7 @@ export default function App() {
       xrayMode: false,
       showBodyAxes: false,
       showDimensions: false,
+      showAeroVectors: false,
     });
   };
 
@@ -50,6 +52,7 @@ export default function App() {
     workspace !== 'airframe' &&
     workspace !== 'aircraft-systems' &&
     workspace !== 'aircraft-performance' &&
+    workspace !== 'aerodynamics-lab' &&
     workspace !== 'technical-reference';
 
   return (
@@ -108,7 +111,12 @@ export default function App() {
         data-scenario={aircraftState.scenarioId}
         data-running={aircraftState.clock.running ? 'true' : 'false'}
       >
-        {workspace === 'cockpit' && <CockpitWorkspace state={aircraftState} />}
+        {workspace === 'cockpit' && (
+          <CockpitWorkspace
+            state={aircraftState}
+            onOpenAeroLab={() => setWorkspace('aerodynamics-lab')}
+          />
+        )}
 
         {workspace === 'airframe' && (
           <div className="relative h-full w-full">
@@ -124,6 +132,10 @@ export default function App() {
 
         {workspace === 'aircraft-performance' && (
           <IsaMassWorkspace state={aircraftState} />
+        )}
+
+        {workspace === 'aerodynamics-lab' && (
+          <FlightDynamicsWorkspace state={aircraftState} />
         )}
 
         {workspace === 'technical-reference' && <ReferenceWorkspace />}

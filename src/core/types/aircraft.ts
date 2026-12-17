@@ -136,6 +136,40 @@ export interface ViewOptionsState {
   xrayMode: boolean;
   showBodyAxes: boolean;
   showDimensions: boolean;
+  showAeroVectors: boolean;
+}
+
+export interface AeroForcesState {
+  cl: number;
+  cd: number;
+  cm: number;
+  liftN: number;
+  dragN: number;
+  thrustN: number;
+  weightN: number;
+  sideForceN: number;
+  liftToDrag: number;
+  loadFactorNz: number;
+  stallAlphaDeg: number;
+  stallMarginDeg: number;
+  groundEffectFactor: number;
+  inStall: boolean;
+  alphaProtActive: boolean;
+  highSpeedProtActive: boolean;
+}
+
+export interface FlightDynamicsState {
+  physicsEnabled: boolean;
+  bodyRatesDegPerSec: { p: number; q: number; r: number };
+  flightPathAngleDeg: number;
+  verticalSpeedFpm: number;
+  groundSpeedKt: number;
+  betaDeg: number;
+  thsTrimDeg: number;
+  groundElevationM: number;
+  groundReactionN: number;
+  runwayDistanceM: number;
+  aero: AeroForcesState;
 }
 
 export type PowerSourceId =
@@ -413,6 +447,7 @@ export interface AircraftState {
   massBalance: MassBalanceState;
   surfaces: ControlSurfacesState;
   systems: AircraftSystemsState;
+  flightDynamics: FlightDynamicsState;
   viewOptions: ViewOptionsState;
 }
 
@@ -446,6 +481,12 @@ export type SimCommand =
       xrayMode?: boolean;
       showBodyAxes?: boolean;
       showDimensions?: boolean;
+      showAeroVectors?: boolean;
+    }
+  | {
+      type: 'SET_FLIGHT_DYNAMICS';
+      physicsEnabled?: boolean;
+      action?: 'trim' | 'pitch-pulse' | 'roll-bank-25' | 'reset-runway';
     }
   | {
       type: 'SYS_ELEC_SWITCH';

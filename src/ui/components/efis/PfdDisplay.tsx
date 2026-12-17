@@ -212,6 +212,37 @@ export function PfdDisplay({ state }: PfdDisplayProps) {
                 strokeWidth="2.8"
               />
 
+              {/* Envelope Protection / Stall Annunciation */}
+              {efis.inStall ? (
+                <g>
+                  <rect x="72" y="14" width="56" height="15" rx="2" fill="#991b1b" />
+                  <text
+                    x="100"
+                    y="25"
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontSize="10"
+                    fontWeight="bold"
+                  >
+                    STALL
+                  </text>
+                </g>
+              ) : efis.alphaProtActive ? (
+                <g>
+                  <rect x="70" y="14" width="60" height="15" rx="2" fill="#78350f" />
+                  <text
+                    x="100"
+                    y="25"
+                    textAnchor="middle"
+                    fill="#fbbf24"
+                    fontSize="9.5"
+                    fontWeight="bold"
+                  >
+                    A.PROT
+                  </text>
+                </g>
+              ) : null}
+
               {/* Radio Altitude Window */}
               {efis.radioAltFt !== null && (
                 <g>
