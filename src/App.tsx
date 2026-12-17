@@ -2,25 +2,30 @@ import { useEffect, useState } from 'react';
 import type { WorkspaceId } from './core/types/aircraft';
 import { simStore, useAircraftState } from './state/SimStore';
 import { BottomControlDock } from './ui/components/BottomControlDock';
+import { LessonCompanionHud } from './ui/components/LessonCompanionHud';
 import { TelemetryOverlay } from './ui/components/TelemetryOverlay';
 import { ViewportCanvas } from './ui/components/ViewportCanvas';
 import { CockpitWorkspace } from './ui/workspaces/CockpitWorkspace';
 import { FlightDynamicsWorkspace } from './ui/workspaces/FlightDynamicsWorkspace';
+import { FlightTrainingWorkspace } from './ui/workspaces/FlightTrainingWorkspace';
 import { IsaMassWorkspace } from './ui/workspaces/IsaMassWorkspace';
 import { ReferenceWorkspace } from './ui/workspaces/ReferenceWorkspace';
 import { SystemsLabWorkspace } from './ui/workspaces/SystemsLabWorkspace';
+import { TrainingProgressWorkspace } from './ui/workspaces/TrainingProgressWorkspace';
 import { WorkspacesDirectory } from './ui/workspaces/WorkspacesDirectory';
 
-const TOP_NAV_ITEMS: Array<{ id: WorkspaceId; label: string }> = [
+type ActiveViewId = WorkspaceId | 'directory';
+
+const TOP_NAV_ITEMS: Array<{ id: ActiveViewId; label: string }> = [
   { id: 'cockpit', label: 'Cockpit' },
   { id: 'airframe', label: '3D Aircraft' },
   { id: 'aircraft-systems', label: 'Systems Lab' },
   { id: 'aircraft-performance', label: 'ISA & Mass' },
-  { id: 'flight-training', label: 'Workspaces' },
+  { id: 'directory', label: 'Workspaces' },
 ];
 
 export default function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceId>('cockpit');
+  const [workspace, setWorkspace] = useState<ActiveViewId>('cockpit');
   const aircraftState = useAircraftState();
 
   useEffect(() => {
@@ -48,12 +53,21 @@ export default function App() {
   };
 
   const showDirectory =
-    workspace !== 'cockpit' &&
-    workspace !== 'airframe' &&
-    workspace !== 'aircraft-systems' &&
-    workspace !== 'aircraft-performance' &&
-    workspace !== 'aerodynamics-lab' &&
-    workspace !== 'technical-reference';
+    workspace === 'directory' ||
+    workspace === 'engineering-lab' ||
+    workspace === 'propulsion-lab' ||
+    workspace === 'aircraft-structure';
+
+  const directoryWorkspaces: ActiveViewId[] = [
+    'directory',
+    'aerodynamics-lab',
+    'flight-training',
+    'training-progress',
+    'technical-reference',
+    'engineering-lab',
+    'propulsion-lab',
+    'aircraft-structure',
+  ];
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b111a] text-slate-100">
@@ -74,8 +88,7 @@ export default function App() {
           {TOP_NAV_ITEMS.map((item) => {
             const active =
               workspace === item.id ||
-              (item.id === 'flight-training' && showDirectory) ||
-              (item.id === 'flight-training' && workspace === 'technical-reference');
+              (item.id === 'directory' && directoryWorkspaces.includes(workspace));
             return (
               <button
                 key={item.id}
@@ -105,6 +118,14 @@ export default function App() {
         </div>
       </header>
 
+      {workspace !== 'directory' && (
+        <LessonCompanionHud
+          aircraftState={aircraftState}
+          activeWorkspace={workspace}
+          onSelectWorkspace={(ws) => setWorkspace(ws)}
+        />
+      )}
+
       <main
         className="relative flex-1 overflow-y-auto"
         data-workspace={workspace}
@@ -115,6 +136,7 @@ export default function App() {
           <CockpitWorkspace
             state={aircraftState}
             onOpenAeroLab={() => setWorkspace('aerodynamics-lab')}
+            onOpenTraining={() => setWorkspace('flight-training')}
           />
         )}
 
@@ -138,12 +160,25 @@ export default function App() {
           <FlightDynamicsWorkspace state={aircraftState} />
         )}
 
+        {workspace === 'flight-training' && (
+          <FlightTrainingWorkspace
+            state={aircraftState}
+            onSelectWorkspace={(ws) => setWorkspace(ws)}
+          />
+        )}
+
+        {workspace === 'training-progress' && (
+          <TrainingProgressWorkspace
+            onSelectWorkspace={(ws) => setWorkspace(ws)}
+          />
+        )}
+
         {workspace === 'technical-reference' && <ReferenceWorkspace />}
 
         {showDirectory && (
           <WorkspacesDirectory
-            activeWorkspace={workspace}
-            onSelectWorkspace={setWorkspace}
+            activeWorkspace={workspace === 'directory' ? 'flight-training' : workspace}
+            onSelectWorkspace={(ws) => setWorkspace(ws)}
           />
         )}
       </main>

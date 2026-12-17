@@ -38,9 +38,14 @@ const DETENT_STEPS: ThrustDetent[] = ['REV', 'IDLE', 'CL', 'FLX', 'TOGA'];
 interface CockpitWorkspaceProps {
   state: AircraftState;
   onOpenAeroLab?: () => void;
+  onOpenTraining?: () => void;
 }
 
-export function CockpitWorkspace({ state, onOpenAeroLab }: CockpitWorkspaceProps) {
+export function CockpitWorkspace({
+  state,
+  onOpenAeroLab,
+  onOpenTraining,
+}: CockpitWorkspaceProps) {
   const [cameraPreset, setCameraPreset] = useState<CockpitCameraId>('capt-eye');
   const [layoutMode, setLayoutMode] = useState<CockpitLayoutMode>('split');
 
@@ -82,7 +87,10 @@ export function CockpitWorkspace({ state, onOpenAeroLab }: CockpitWorkspaceProps
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-2.5 p-3">
+    <div
+      className="mx-auto max-w-[1440px] space-y-2.5 p-3"
+      data-testid="cockpit-workspace"
+    >
       {/* Top Flight Deck Toolbar */}
       <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#121b29] px-3 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -191,6 +199,15 @@ export function CockpitWorkspace({ state, onOpenAeroLab }: CockpitWorkspaceProps
               className="rounded-md border border-sky-500/40 bg-[#0b111a] px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-950/60 whitespace-nowrap"
             >
               Aero Lab
+            </button>
+          )}
+          {onOpenTraining && (
+            <button
+              type="button"
+              onClick={onOpenTraining}
+              className="rounded-md border border-amber-500/40 bg-[#0b111a] px-2 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-950/60 whitespace-nowrap"
+            >
+              Training
             </button>
           )}
         </div>

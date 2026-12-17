@@ -47,11 +47,39 @@ export function WorkspacesDirectory({
             A320 AeroLab — 10-Section Workspace Architecture
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Phases 1–4 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, Interactive Cockpit &amp; EFIS/ECAM Avionics Suite, and 6-DoF Flight Dynamics &amp; Aerodynamics Lab.
+            Phases 1–5 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, Interactive Cockpit &amp; EFIS/ECAM Avionics Suite, 6-DoF Flight Dynamics Lab, and Guided Training &amp; Offline Aerospace Instructor.
           </p>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('flight-training')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 5 Active · Modules A–H</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Flight Training &amp; Offline Instructor
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Guided cockpit &amp; engineering lessons with live state evaluation, mistake detection, and 4-layer offline explanations.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('training-progress')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 5 Active · Offline Ledger</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Training Progress &amp; Mastery Ledger
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Local persistence of Module A–H mastery scores, verified steps, mistake logs, and JSON export.
+            </p>
+          </button>
+
           <button
             type="button"
             onClick={() => onSelectWorkspace('cockpit')}
@@ -140,7 +168,9 @@ export function WorkspacesDirectory({
             (item) =>
               item.workspaceId !== 'cockpit' &&
               item.workspaceId !== 'aircraft-systems' &&
-              item.workspaceId !== 'aerodynamics-lab',
+              item.workspaceId !== 'aerodynamics-lab' &&
+              item.workspaceId !== 'flight-training' &&
+              item.workspaceId !== 'training-progress',
           ).map((item) => (
             <button
               key={item.workspaceId}
