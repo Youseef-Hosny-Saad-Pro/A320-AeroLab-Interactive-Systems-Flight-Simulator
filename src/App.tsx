@@ -5,10 +5,13 @@ import { BottomControlDock } from './ui/components/BottomControlDock';
 import { LessonCompanionHud } from './ui/components/LessonCompanionHud';
 import { TelemetryOverlay } from './ui/components/TelemetryOverlay';
 import { ViewportCanvas } from './ui/components/ViewportCanvas';
+import { AircraftStructureWorkspace } from './ui/workspaces/AircraftStructureWorkspace';
 import { CockpitWorkspace } from './ui/workspaces/CockpitWorkspace';
+import { EngineeringLabWorkspace } from './ui/workspaces/EngineeringLabWorkspace';
 import { FlightDynamicsWorkspace } from './ui/workspaces/FlightDynamicsWorkspace';
 import { FlightTrainingWorkspace } from './ui/workspaces/FlightTrainingWorkspace';
 import { IsaMassWorkspace } from './ui/workspaces/IsaMassWorkspace';
+import { PropulsionLabWorkspace } from './ui/workspaces/PropulsionLabWorkspace';
 import { ReferenceWorkspace } from './ui/workspaces/ReferenceWorkspace';
 import { SystemsLabWorkspace } from './ui/workspaces/SystemsLabWorkspace';
 import { TrainingProgressWorkspace } from './ui/workspaces/TrainingProgressWorkspace';
@@ -52,11 +55,7 @@ export default function App() {
     });
   };
 
-  const showDirectory =
-    workspace === 'directory' ||
-    workspace === 'engineering-lab' ||
-    workspace === 'propulsion-lab' ||
-    workspace === 'aircraft-structure';
+  const showDirectory = workspace === 'directory';
 
   const directoryWorkspaces: ActiveViewId[] = [
     'directory',
@@ -173,11 +172,23 @@ export default function App() {
           />
         )}
 
+        {workspace === 'engineering-lab' && (
+          <EngineeringLabWorkspace state={aircraftState} />
+        )}
+
+        {workspace === 'propulsion-lab' && (
+          <PropulsionLabWorkspace state={aircraftState} />
+        )}
+
+        {workspace === 'aircraft-structure' && (
+          <AircraftStructureWorkspace state={aircraftState} />
+        )}
+
         {workspace === 'technical-reference' && <ReferenceWorkspace />}
 
         {showDirectory && (
           <WorkspacesDirectory
-            activeWorkspace={workspace === 'directory' ? 'flight-training' : workspace}
+            activeWorkspace={workspace}
             onSelectWorkspace={(ws) => setWorkspace(ws)}
           />
         )}

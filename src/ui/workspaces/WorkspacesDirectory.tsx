@@ -2,7 +2,7 @@ import type { WorkspaceId } from '../../core/types/aircraft';
 import { PHASE_ROADMAP_ITEMS } from '../../data/reference/equations';
 
 interface WorkspacesDirectoryProps {
-  activeWorkspace: WorkspaceId;
+  activeWorkspace: WorkspaceId | 'directory';
   onSelectWorkspace: (ws: WorkspaceId) => void;
 }
 
@@ -10,9 +10,10 @@ export function WorkspacesDirectory({
   activeWorkspace,
   onSelectWorkspace,
 }: WorkspacesDirectoryProps) {
-  const activeItem = PHASE_ROADMAP_ITEMS.find(
-    (item) => item.workspaceId === activeWorkspace,
-  );
+  const activeItem =
+    activeWorkspace === 'directory'
+      ? undefined
+      : PHASE_ROADMAP_ITEMS.find((item) => item.workspaceId === activeWorkspace);
 
   return (
     <div className="mx-auto max-w-[1320px] space-y-6 p-6">
@@ -47,7 +48,7 @@ export function WorkspacesDirectory({
             A320 AeroLab — 10-Section Workspace Architecture
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Phases 1–5 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, Interactive Cockpit &amp; EFIS/ECAM Avionics Suite, 6-DoF Flight Dynamics Lab, and Guided Training &amp; Offline Aerospace Instructor.
+            Phases 1–6 deliver the complete 3D Aircraft Airframe, 9-Subsystem Simulation Lab, Interactive Cockpit &amp; EFIS/ECAM Avionics Suite, 6-DoF Flight Dynamics Lab, Guided Training &amp; Offline Instructor, and Engineering / Propulsion / Structures Laboratories.
           </p>
         </div>
 
@@ -164,13 +165,58 @@ export function WorkspacesDirectory({
             </p>
           </button>
 
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('engineering-lab')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 6 Active · 22 Experiments</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Engineering Experimentation Workbench
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Controlled parametric sweeps across 22 aerospace experiments with dual-axis SVG plots, live sim sync, and CSV export.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('propulsion-lab')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 6 Active · CFM56 Brayton</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Propulsion &amp; Thermodynamics Lab
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              CFM56-5B4/3 Brayton T-s cycle stations (0–5 &amp; 19), bypass vs core thrust split, TSFC altitude lapse, and bleed penalty.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('aircraft-structure')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 6 Active · Wing &amp; Cabin Loads</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Aircraft Structures &amp; Load Paths
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Spanwise shear V(y), bending moment M(y) with wing-fuel inertial relief, spar deflection, and fuselage ΔP hoop stress.
+            </p>
+          </button>
+
           {PHASE_ROADMAP_ITEMS.filter(
             (item) =>
               item.workspaceId !== 'cockpit' &&
               item.workspaceId !== 'aircraft-systems' &&
               item.workspaceId !== 'aerodynamics-lab' &&
               item.workspaceId !== 'flight-training' &&
-              item.workspaceId !== 'training-progress',
+              item.workspaceId !== 'training-progress' &&
+              item.workspaceId !== 'engineering-lab' &&
+              item.workspaceId !== 'propulsion-lab' &&
+              item.workspaceId !== 'aircraft-structure',
           ).map((item) => (
             <button
               key={item.workspaceId}
