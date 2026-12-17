@@ -728,8 +728,13 @@ export class SimulationKernel {
           this.state.surfaces.aileronLeftDeg = ail;
           this.state.surfaces.aileronRightDeg = -ail;
         }
+        if (cmd.rudderTrimDeg !== undefined) {
+          fc.rudderTrimDeg = clamp(Number(cmd.rudderTrimDeg.toFixed(1)), -20, 20);
+        }
         if (cmd.rudderDeg !== undefined) {
-          this.state.surfaces.rudderDeg = clamp(cmd.rudderDeg, -30, 30);
+          this.state.surfaces.rudderDeg = clamp(cmd.rudderDeg + fc.rudderTrimDeg, -30, 30);
+        } else if (cmd.rudderTrimDeg !== undefined) {
+          this.state.surfaces.rudderDeg = clamp(fc.rudderTrimDeg, -30, 30);
         }
         break;
       }
@@ -743,6 +748,26 @@ export class SimulationKernel {
           this.state.surfaces.spoilersFrac = clamp(cmd.spoilersFrac, 0, 1);
         }
         harmonizeSystems = true;
+        break;
+      }
+      case 'SYS_LIGHT_SWITCH': {
+        const lights = sys.exteriorLights;
+        lights[cmd.target] = cmd.value ?? !lights[cmd.target];
+        break;
+      }
+      case 'SYS_ANTI_ICE_SWITCH': {
+        const ice = sys.antiIce;
+        ice[cmd.target] = cmd.value ?? !ice[cmd.target];
+        harmonizeSystems = true;
+        break;
+      }
+      case 'COCKPIT_MASTER_ACK': {
+        if (cmd.level === 'WARNING' || cmd.level === 'ALL') {
+          sys.avionics.masterWarningLatched = false;
+        }
+        if (cmd.level === 'CAUTION' || cmd.level === 'ALL') {
+          sys.avionics.masterCautionLatched = false;
+        }
         break;
       }
     }

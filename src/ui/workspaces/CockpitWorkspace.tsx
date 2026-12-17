@@ -1,4 +1,6 @@
-import { useState, type PointerEvent } from 'react';
+import { useEffect, useState, type PointerEvent } from 'react';
+import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
+import { cockpitAudio } from '../../audio/CockpitAudioEngine';
 import type {
   AircraftState,
   CockpitCameraId,
@@ -8,7 +10,9 @@ import type {
   ScenarioId,
   ThrustDetent,
 } from '../../core/types/aircraft';
+import { COCKPIT_CONTROL_KNOWLEDGE } from '../../sim/cockpitKnowledge';
 import { simStore } from '../../state/SimStore';
+import type { CockpitControlId } from '../../viz3d/A320CockpitRig';
 import { CockpitViewport } from '../components/CockpitViewport';
 import { EwdDisplay } from '../components/efis/EwdDisplay';
 import { NdDisplay } from '../components/efis/NdDisplay';
@@ -19,6 +23,7 @@ type CockpitLayoutMode = 'split' | 'efis' | '3d';
 
 const CAMERA_TABS: Array<{ id: CockpitCameraId; label: string }> = [
   { id: 'capt-eye', label: 'Capt Eye' },
+  { id: 'mip', label: 'Main Panel' },
   { id: 'fcu', label: 'Glareshield FCU' },
   { id: 'overhead', label: 'Overhead' },
   { id: 'pedestal', label: 'Pedestal' },
@@ -48,6 +53,11 @@ export function CockpitWorkspace({
 }: CockpitWorkspaceProps) {
   const [cameraPreset, setCameraPreset] = useState<CockpitCameraId>('capt-eye');
   const [layoutMode, setLayoutMode] = useState<CockpitLayoutMode>('split');
+  const [inspectedControl, setInspectedControl] = useState<CockpitControlId>('ovhd-bat1');
+  const [showOvhdDrawer, setShowOvhdDrawer] = useState(false);
+  const [audioOn, setAudioOn] = useState(() => cockpitAudio.isEnabled());
+
+  useEffect(() => cockpitAudio.subscribe(setAudioOn), []);
 
   const sys = state.systems;
   const fcu = sys.avionics.fcu;
@@ -55,6 +65,7 @@ export function CockpitWorkspace({
   const eng1 = sys.propulsion.engines[0];
   const eng2 = sys.propulsion.engines[1];
   const acEss = sys.electrical.buses.AC_ESS.energized;
+  const activeKnowledge = COCKPIT_CONTROL_KNOWLEDGE[inspectedControl];
 
   const patchFcu = (patch: Partial<typeof fcu>) => {
     simStore.dispatch({ type: 'COCKPIT_FCU_CONTROL', patch });
@@ -210,6 +221,36 @@ export function CockpitWorkspace({
               Training
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowOvhdDrawer((v) => !v)}
+            aria-expanded={showOvhdDrawer}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              showOvhdDrawer
+                ? 'border-sky-500 bg-sky-600/20 text-sky-200'
+                : 'border-slate-700 bg-[#0b111a] text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+            <span>Overhead & Trim</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => cockpitAudio.toggleEnabled()}
+            aria-pressed={audioOn}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+              audioOn
+                ? 'border-emerald-500 bg-emerald-600/20 text-emerald-300'
+                : 'border-slate-700 bg-[#0b111a] text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {audioOn ? (
+              <Volume2 className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>{audioOn ? 'Audio ON' : 'Audio'}</span>
+          </button>
         </div>
       </section>
 
@@ -218,8 +259,36 @@ export function CockpitWorkspace({
         className="grid grid-cols-1 gap-2 rounded-xl border border-slate-800 bg-[#121b29] p-2.5 lg:grid-cols-[auto_1fr_auto]"
         data-testid="fcu-panel"
       >
-        {/* Captain EFIS Baro & ND Control */}
+        {/* Captain EFIS Baro, Master Warn/Caut & ND Control */}
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2 lg:border-b-0 lg:border-r lg:pr-3 lg:pb-0">
+          <button
+            type="button"
+            onClick={() => {
+              setInspectedControl('master-warn');
+              simStore.dispatch({ type: 'COCKPIT_MASTER_ACK', level: 'WARNING' });
+            }}
+            className={`rounded border px-2 py-1 font-mono text-[10px] font-bold transition-colors ${
+              sys.avionics.masterWarningLatched && acEss
+                ? 'border-rose-400 bg-rose-600 text-white'
+                : 'border-slate-700 bg-[#0b111a] text-slate-500'
+            }`}
+          >
+            WARN
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setInspectedControl('master-caut');
+              simStore.dispatch({ type: 'COCKPIT_MASTER_ACK', level: 'CAUTION' });
+            }}
+            className={`rounded border px-2 py-1 font-mono text-[10px] font-bold transition-colors ${
+              sys.avionics.masterCautionLatched && acEss
+                ? 'border-amber-400 bg-amber-600 text-slate-950'
+                : 'border-slate-700 bg-[#0b111a] text-slate-500'
+            }`}
+          >
+            CAUT
+          </button>
           <div className="flex items-center gap-1 rounded border border-slate-700 bg-[#0b111a] px-2 py-1 font-mono text-xs">
             <button
               type="button"
@@ -529,6 +598,7 @@ export function CockpitWorkspace({
         >
           <CockpitViewport
             cameraPreset={cameraPreset}
+            onInspectControl={setInspectedControl}
             className={layoutMode === '3d' ? 'h-[540px]' : 'h-[304px]'}
           />
 
@@ -746,6 +816,220 @@ export function CockpitWorkspace({
                 </button>
               </div>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* Collapsible Overhead Quick Panel (Electrical, Fuel Pumps, Anti-Ice, Lights, ISIS & Rudder Trim) */}
+      {showOvhdDrawer && (
+        <section
+          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-[#121b29] p-3 md:grid-cols-2 xl:grid-cols-4"
+          data-testid="overhead-quick-drawer"
+        >
+          {/* Electrical & APU */}
+          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b111a] p-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Overhead · Electrical & APU
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+              {(
+                [
+                  { id: 'ovhd-bat1', label: 'BAT 1', active: sys.electrical.bat1On, action: () => simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'bat1' }) },
+                  { id: 'ovhd-bat2', label: 'BAT 2', active: sys.electrical.bat2On, action: () => simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'bat2' }) },
+                  { id: 'ovhd-extpwr', label: 'EXT PWR', active: sys.electrical.extPwrOn, action: () => { if (!sys.electrical.extPwrConnected) simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'extPwrConnect', value: true }); simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'extPwr' }); } },
+                  { id: 'ovhd-gen1', label: 'GEN 1', active: sys.electrical.gen1On, action: () => simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'gen1' }) },
+                  { id: 'ovhd-apugen', label: 'APU GEN', active: sys.electrical.apuGenOn, action: () => simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'apuGen' }) },
+                  { id: 'ovhd-gen2', label: 'GEN 2', active: sys.electrical.gen2On, action: () => simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'gen2' }) },
+                  { id: 'ovhd-apu-master', label: 'APU MSTR', active: sys.apu.masterSwitch, action: () => simStore.dispatch({ type: 'SYS_APU_SWITCH', target: 'master' }) },
+                  { id: 'ovhd-apu-start', label: 'APU STRT', active: sys.apu.startSwitch || sys.apu.avail, action: () => simStore.dispatch({ type: 'SYS_APU_SWITCH', target: 'start', value: true }) },
+                  { id: 'ovhd-apu-bleed', label: 'APU BLD', active: sys.pneumatic.apuBleedSwitch, action: () => simStore.dispatch({ type: 'SYS_APU_SWITCH', target: 'bleed' }) },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setInspectedControl(item.id);
+                    item.action();
+                  }}
+                  className={`rounded border px-1.5 py-1 font-semibold transition-colors ${
+                    item.active
+                      ? 'border-sky-500/60 bg-sky-600/25 text-sky-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Fuel Pumps & Crossfeed */}
+          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b111a] p-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Overhead · Fuel Pumps ({Math.round(state.massBalance.totalFuelKg)} kg)
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 text-[11px] font-mono">
+              {(
+                [
+                  { id: 'ovhd-fuel-l1', label: 'L1', active: sys.fuel.pumpLeft1, target: 'pumpLeft1' },
+                  { id: 'ovhd-fuel-l2', label: 'L2', active: sys.fuel.pumpLeft2, target: 'pumpLeft2' },
+                  { id: 'ovhd-fuel-r1', label: 'R1', active: sys.fuel.pumpRight1, target: 'pumpRight1' },
+                  { id: 'ovhd-fuel-r2', label: 'R2', active: sys.fuel.pumpRight2, target: 'pumpRight2' },
+                  { id: 'ovhd-fuel-c1', label: 'C1', active: sys.fuel.pumpCenter1, target: 'pumpCenter1' },
+                  { id: 'ovhd-fuel-c2', label: 'C2', active: sys.fuel.pumpCenter2, target: 'pumpCenter2' },
+                  { id: 'ovhd-fuel-xfeed', label: 'X-FEED', active: sys.fuel.crossfeedOpen, target: 'crossfeed' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setInspectedControl(item.id);
+                    simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: item.target });
+                  }}
+                  className={`rounded border px-1.5 py-1 font-semibold transition-colors ${
+                    item.active
+                      ? 'border-emerald-500/60 bg-emerald-600/20 text-emerald-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Anti-Ice & Exterior Lights */}
+          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b111a] p-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Overhead · Anti-Ice & Exterior Lights
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 text-[11px] font-mono">
+              {(
+                [
+                  { id: 'ovhd-antiice-wing', label: 'WING ICE', active: sys.antiIce.wing, onClick: () => simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'wing' }) },
+                  { id: 'ovhd-antiice-eng1', label: 'ENG1 ICE', active: sys.antiIce.eng1, onClick: () => simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'eng1' }) },
+                  { id: 'ovhd-antiice-eng2', label: 'ENG2 ICE', active: sys.antiIce.eng2, onClick: () => simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'eng2' }) },
+                  { id: 'ovhd-pack2', label: 'PACK 2', active: sys.ecs.pack2Switch, onClick: () => simStore.dispatch({ type: 'SYS_ECS_SWITCH', target: 'pack2' }) },
+                  { id: 'ovhd-lt-nav', label: 'NAV', active: sys.exteriorLights.nav, onClick: () => simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'nav' }) },
+                  { id: 'ovhd-lt-beacon', label: 'BCN', active: sys.exteriorLights.beacon, onClick: () => simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'beacon' }) },
+                  { id: 'ovhd-lt-strobe', label: 'STRB', active: sys.exteriorLights.strobe, onClick: () => simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'strobe' }) },
+                  { id: 'ovhd-lt-land', label: 'LAND', active: sys.exteriorLights.landing, onClick: () => simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'landing' }) },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setInspectedControl(item.id);
+                    item.onClick();
+                  }}
+                  className={`rounded border px-1.5 py-1 font-semibold transition-colors ${
+                    item.active
+                      ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Standby ISIS & Pedestal Rudder Trim */}
+          <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b111a] p-2.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <span>Standby ISIS & Rudder Trim</span>
+              <span className="font-mono text-amber-300 tabular-nums">
+                {sys.flightControls.rudderTrimDeg.toFixed(1)}°
+              </span>
+            </div>
+            <div className="flex items-center justify-between rounded border border-slate-800 bg-[#070c13] px-2.5 py-1.5 font-mono text-xs tabular-nums">
+              <span className="text-emerald-300">
+                {Math.round(state.kinematics.casKt)} KT
+              </span>
+              <span className="text-slate-300">
+                P {state.kinematics.eulerDeg.pitch.toFixed(1)}° / R {state.kinematics.eulerDeg.roll.toFixed(1)}°
+              </span>
+              <span className="text-sky-300">
+                {Math.round(state.atmosphere.altitudeFt)} FT
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectedControl('rudder-trim-left');
+                  simStore.dispatch({
+                    type: 'COCKPIT_SIDESTICK',
+                    rudderTrimDeg: sys.flightControls.rudderTrimDeg - 1,
+                  });
+                }}
+                className="rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                TRIM L
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectedControl('rudder-trim-reset');
+                  simStore.dispatch({
+                    type: 'COCKPIT_SIDESTICK',
+                    rudderTrimDeg: 0,
+                  });
+                }}
+                className="rounded border border-emerald-500/40 bg-emerald-950/50 py-1 font-semibold text-emerald-300 hover:bg-emerald-900/50"
+              >
+                RESET
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectedControl('rudder-trim-right');
+                  simStore.dispatch({
+                    type: 'COCKPIT_SIDESTICK',
+                    rudderTrimDeg: sys.flightControls.rudderTrimDeg + 1,
+                  });
+                }}
+                className="rounded border border-slate-700 bg-slate-900 py-1 font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                TRIM R
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 3-Level Educational Control Feedback Card (Operational · Systems · Engineering) */}
+      {activeKnowledge && (
+        <section
+          className="grid grid-cols-1 gap-2 rounded-xl border border-slate-800 bg-[#121b29] px-3 py-2 text-xs lg:grid-cols-[200px_1fr_1fr_1fr]"
+          data-testid="cockpit-knowledge-bar"
+        >
+          <div className="flex flex-col justify-center border-b border-slate-800 pb-1.5 lg:border-b-0 lg:border-r lg:pr-3 lg:pb-0">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-sky-400">
+              {activeKnowledge.panel} Control
+            </span>
+            <span className="font-semibold text-white">{activeKnowledge.title}</span>
+          </div>
+          <div>
+            <span className="block font-mono text-[10px] uppercase text-emerald-400">
+              1 · Operational
+            </span>
+            <p className="text-slate-300">{activeKnowledge.operational}</p>
+          </div>
+          <div>
+            <span className="block font-mono text-[10px] uppercase text-sky-400">
+              2 · Systems
+            </span>
+            <p className="text-slate-300">{activeKnowledge.system}</p>
+          </div>
+          <div>
+            <span className="block font-mono text-[10px] uppercase text-amber-400">
+              3 · Engineering
+            </span>
+            <p className="text-slate-300">{activeKnowledge.engineering}</p>
           </div>
         </section>
       )}

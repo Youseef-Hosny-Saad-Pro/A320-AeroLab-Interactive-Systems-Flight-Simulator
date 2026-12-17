@@ -41,14 +41,25 @@ export function stepPneumaticSystem(
     rightTargetPsi = sharedPsi;
   }
 
-  // Pneumatic demand drop during engine start cranking or high pack flow
+  // Pneumatic demand drop during engine start cranking, packs, or anti-ice bleed
   const starterDemand =
     (eng1.starterValveOpen ? 8 : 0) + (eng2.starterValveOpen ? 8 : 0);
   const packDemand =
     (sys.ecs.pack1Active ? 3.5 : 0) + (sys.ecs.pack2Active ? 3.5 : 0);
+  const wingIceDemand = sys.antiIce.wing ? 4.5 : 0;
+  const eng1IceDemand = sys.antiIce.eng1 && eng1.n2Pct >= 50 ? 2.5 : 0;
+  const eng2IceDemand = sys.antiIce.eng2 && eng2.n2Pct >= 50 ? 2.5 : 0;
 
-  leftTargetPsi = clamp(leftTargetPsi - starterDemand * 0.5 - packDemand * 0.4, 0, 52);
-  rightTargetPsi = clamp(rightTargetPsi - starterDemand * 0.5 - packDemand * 0.4, 0, 52);
+  leftTargetPsi = clamp(
+    leftTargetPsi - starterDemand * 0.5 - packDemand * 0.4 - wingIceDemand * 0.6 - eng1IceDemand,
+    0,
+    52,
+  );
+  rightTargetPsi = clamp(
+    rightTargetPsi - starterDemand * 0.5 - packDemand * 0.4 - wingIceDemand * 0.6 - eng2IceDemand,
+    0,
+    52,
+  );
 
   if (sys.faults.ENG1_BLEED_LEAK) {
     leftTargetPsi = 0;

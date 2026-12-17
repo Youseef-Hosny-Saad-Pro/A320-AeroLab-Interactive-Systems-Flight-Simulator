@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { cockpitAudio } from '../audio/CockpitAudioEngine';
 import type { AircraftState, SimCommand } from '../core/types/aircraft';
 import { SimulationKernel } from '../sim/SimulationKernel';
 
@@ -28,10 +29,14 @@ class SimStore {
   public dispatch = (cmd: SimCommand): void => {
     this.kernel.dispatch(cmd);
     this.publishSnapshot(true);
+    if (cmd.type !== 'STEP_SIM' && cmd.type !== 'SET_VIEW_OPTIONS') {
+      cockpitAudio.playSwitchClick();
+    }
   };
 
   public tickFromRenderLoop = (elapsedSec: number, nowMs: number): void => {
     this.kernel.advanceFrame(elapsedSec);
+    cockpitAudio.syncFromState(this.kernel.getState(), nowMs);
     if (nowMs - this.lastUiNotifyMs >= this.uiIntervalMs) {
       this.publishSnapshot(false, nowMs);
     }
@@ -112,6 +117,8 @@ class SimStore {
           fcu: { ...sys.avionics.fcu },
           alerts: sys.avionics.alerts.map((a) => ({ ...a })),
         },
+        exteriorLights: { ...sys.exteriorLights },
+        antiIce: { ...sys.antiIce },
         faults: { ...sys.faults },
       },
       flightDynamics: {

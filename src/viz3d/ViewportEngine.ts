@@ -11,11 +11,11 @@ interface CameraPresetTransform {
 
 const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetTransform> = {
   overview: { pos: [28, 12.5, 29], target: [0, 3.2, 0] },
-  'wing-flaps': { pos: [-11, 5.2, 16], target: [-1.8, 3.0, 6.2] },
+  'wing-flaps': { pos: [-9, 5.2, 22], target: [-1.2, 3.0, 2.0] },
   nacelle: { pos: [11.5, 3.1, 11.5], target: [2.8, 2.0, 5.75] },
-  empennage: { pos: [-26, 9.5, 16], target: [-14.5, 5.2, 0] },
+  empennage: { pos: [-30, 8.2, 12], target: [-10, 4.6, 0] },
   planform: { pos: [0, 44, 0.1], target: [0, 3.0, 0] },
-  nose: { pos: [26, 4.8, 6.5], target: [13, 3.6, 0] },
+  nose: { pos: [28, 4.6, 8.5], target: [8, 3.2, 0] },
 };
 
 function detectSoftwareWebGL(): boolean {

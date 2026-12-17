@@ -257,8 +257,8 @@ export function stepFlightDynamics(state: AircraftState, dt: number): void {
       const pErr = targetRollRateDeg - pRateDeg;
       surf.aileronLeftDeg = clamp(pErr * 0.9 + rollCmd * 8, -24, 24);
       surf.aileronRightDeg = -surf.aileronLeftDeg;
-      // Turn coordination damper
-      surf.rudderDeg = clamp(-fd.betaDeg * 1.4, -22, 22);
+      // Turn coordination damper + persistent rudder trim offset
+      surf.rudderDeg = clamp(fc.rudderTrimDeg - fd.betaDeg * 1.4, -22, 22);
     } else {
       // Ground rotation or Direct / Alternate law: proportional surface deflection
       const auth = fc.activeLaw === 'ALTERNATE' ? 0.85 : 1.0;
@@ -267,13 +267,18 @@ export function stepFlightDynamics(state: AircraftState, dt: number): void {
       surf.aileronRightDeg = -surf.aileronLeftDeg;
       if (alternateOrDirect && !kin.onGround) {
         // Maintain gentle yaw damping unless in pure Direct
-        surf.rudderDeg = fc.activeLaw === 'ALTERNATE' ? clamp(-fd.betaDeg * 0.8, -22, 22) : surf.rudderDeg;
+        surf.rudderDeg =
+          fc.activeLaw === 'ALTERNATE'
+            ? clamp(fc.rudderTrimDeg - fd.betaDeg * 0.8, -22, 22)
+            : clamp(fc.rudderTrimDeg, -25, 25);
+      } else {
+        surf.rudderDeg = clamp(fc.rudderTrimDeg, -25, 25);
       }
     }
   } else {
     // Mechanical Backup: only THS & rudder respond manually
     fd.thsTrimDeg = clamp(fd.thsTrimDeg - pitchCmd * 2.8 * dt, -13.5, 4.0);
-    surf.rudderDeg = clamp(rollCmd * 18, -25, 25);
+    surf.rudderDeg = clamp(fc.rudderTrimDeg + rollCmd * 18, -25, 25);
   }
 
   // 3. Body Frame Velocities, Euler/Quat, Inertia & Aerodynamics

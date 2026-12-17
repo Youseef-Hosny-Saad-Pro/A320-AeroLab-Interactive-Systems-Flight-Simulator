@@ -36,6 +36,39 @@ function dispatchCockpitHit(controlId: CockpitControlId, state: AircraftState): 
       }
       simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'extPwr' });
       break;
+    case 'ovhd-gen1':
+      simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'gen1' });
+      break;
+    case 'ovhd-gen2':
+      simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'gen2' });
+      break;
+    case 'ovhd-apugen':
+      simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'apuGen' });
+      break;
+    case 'ovhd-bustie':
+      simStore.dispatch({ type: 'SYS_ELEC_SWITCH', target: 'busTieAuto' });
+      break;
+    case 'ovhd-fuel-l1':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpLeft1' });
+      break;
+    case 'ovhd-fuel-l2':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpLeft2' });
+      break;
+    case 'ovhd-fuel-c1':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpCenter1' });
+      break;
+    case 'ovhd-fuel-c2':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpCenter2' });
+      break;
+    case 'ovhd-fuel-r1':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpRight1' });
+      break;
+    case 'ovhd-fuel-r2':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpRight2' });
+      break;
+    case 'ovhd-fuel-xfeed':
+      simStore.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'crossfeed' });
+      break;
     case 'ovhd-apu-master':
       simStore.dispatch({ type: 'SYS_APU_SWITCH', target: 'master' });
       break;
@@ -45,11 +78,56 @@ function dispatchCockpitHit(controlId: CockpitControlId, state: AircraftState): 
     case 'ovhd-apu-bleed':
       simStore.dispatch({ type: 'SYS_APU_SWITCH', target: 'bleed' });
       break;
+    case 'ovhd-eng1-bleed':
+      simStore.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng1Bleed' });
+      break;
+    case 'ovhd-eng2-bleed':
+      simStore.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng2Bleed' });
+      break;
     case 'ovhd-pack1':
       simStore.dispatch({ type: 'SYS_ECS_SWITCH', target: 'pack1' });
       break;
+    case 'ovhd-pack2':
+      simStore.dispatch({ type: 'SYS_ECS_SWITCH', target: 'pack2' });
+      break;
+    case 'ovhd-antiice-wing':
+      simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'wing' });
+      break;
+    case 'ovhd-antiice-eng1':
+      simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'eng1' });
+      break;
+    case 'ovhd-antiice-eng2':
+      simStore.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'eng2' });
+      break;
     case 'ovhd-adiru1':
       simStore.dispatch({ type: 'SYS_AVIONICS_SWITCH', target: 'adiru1' });
+      break;
+    case 'ovhd-adiru2':
+      simStore.dispatch({ type: 'SYS_AVIONICS_SWITCH', target: 'adiru2' });
+      break;
+    case 'ovhd-adiru3':
+      simStore.dispatch({ type: 'SYS_AVIONICS_SWITCH', target: 'adiru3' });
+      break;
+    case 'ovhd-lt-nav':
+      simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'nav' });
+      break;
+    case 'ovhd-lt-beacon':
+      simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'beacon' });
+      break;
+    case 'ovhd-lt-strobe':
+      simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'strobe' });
+      break;
+    case 'ovhd-lt-land':
+      simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'landing' });
+      break;
+    case 'ovhd-lt-taxi':
+      simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'taxi' });
+      break;
+    case 'master-warn':
+      simStore.dispatch({ type: 'COCKPIT_MASTER_ACK', level: 'WARNING' });
+      break;
+    case 'master-caut':
+      simStore.dispatch({ type: 'COCKPIT_MASTER_ACK', level: 'CAUTION' });
       break;
     case 'fcu-fd':
       simStore.dispatch({ type: 'COCKPIT_FCU_CONTROL', patch: { fdOn: !fcu.fdOn } });
@@ -146,17 +224,43 @@ function dispatchCockpitHit(controlId: CockpitControlId, state: AircraftState): 
     case 'ecp-fctl':
       simStore.dispatch({ type: 'COCKPIT_FCU_CONTROL', patch: { sdPage: 'FCTL' } });
       break;
+    case 'rudder-trim-left':
+      simStore.dispatch({
+        type: 'COCKPIT_SIDESTICK',
+        rudderTrimDeg: sys.flightControls.rudderTrimDeg - 1.0,
+      });
+      break;
+    case 'rudder-trim-right':
+      simStore.dispatch({
+        type: 'COCKPIT_SIDESTICK',
+        rudderTrimDeg: sys.flightControls.rudderTrimDeg + 1.0,
+      });
+      break;
+    case 'rudder-trim-reset':
+      simStore.dispatch({
+        type: 'COCKPIT_SIDESTICK',
+        rudderTrimDeg: 0,
+      });
+      break;
   }
 }
 
 interface CockpitViewportProps {
   cameraPreset: CockpitCameraId;
   className?: string;
+  onInspectControl?: (controlId: CockpitControlId) => void;
 }
 
-export function CockpitViewport({ cameraPreset, className = '' }: CockpitViewportProps) {
+export function CockpitViewport({
+  cameraPreset,
+  className = '',
+  onInspectControl,
+}: CockpitViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CockpitViewportEngine | null>(null);
+  const onInspectRef = useRef(onInspectControl);
+  onInspectRef.current = onInspectControl;
+
   const [hoveredHit, setHoveredHit] = useState<CockpitInteractiveHit | null>(null);
   const [lastAction, setLastAction] = useState<string | null>(null);
   const [contextLost, setContextLost] = useState(false);
@@ -169,11 +273,17 @@ export function CockpitViewport({ cameraPreset, className = '' }: CockpitViewpor
       container,
       getState: simStore.getSnapshot,
       onTickSim: simStore.tickFromRenderLoop,
-      onHoverControl: setHoveredHit,
+      onHoverControl: (hit) => {
+        setHoveredHit(hit);
+        if (hit) {
+          onInspectRef.current?.(hit.controlId);
+        }
+      },
       onActivateControl: (controlId) => {
         const snapshot = simStore.getSnapshot();
         dispatchCockpitHit(controlId, snapshot);
         setLastAction(controlId.toUpperCase());
+        onInspectRef.current?.(controlId);
       },
       onContextLost: setContextLost,
     });
@@ -213,7 +323,7 @@ export function CockpitViewport({ cameraPreset, className = '' }: CockpitViewpor
             </span>
           ) : (
             <span className="text-slate-400">
-              Drag to look · Click 3D levers, FCU, gear, or overhead switches
+              Drag to orbit · Scroll to zoom · Click overhead, glare, MIP, or pedestal controls
             </span>
           )}
         </div>

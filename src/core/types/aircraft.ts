@@ -347,6 +347,7 @@ export interface FlightControlsSystemState {
   activeLaw: FlightControlLaw;
   flapsPowered: boolean;
   slatsPowered: boolean;
+  rudderTrimDeg: number; // -20..+20 (+ = nose/TE left)
   sidestick: {
     pitch: number; // -1..+1 (+ = nose up)
     roll: number;  // -1..+1 (+ = right wing down)
@@ -378,7 +379,7 @@ export interface EcamAlert {
 export type NdMode = 'ROSE_NAV' | 'ARC' | 'PLAN' | 'VOR';
 export type NdRangeNm = 10 | 20 | 40 | 80 | 160 | 320;
 export type SdPageId = 'ENG' | 'BLEED' | 'ELEC' | 'HYD' | 'FUEL' | 'FCTL' | 'COND' | 'DOOR';
-export type CockpitCameraId = 'capt-eye' | 'fcu' | 'overhead' | 'pedestal';
+export type CockpitCameraId = 'capt-eye' | 'mip' | 'fcu' | 'overhead' | 'pedestal';
 
 export interface FcuState {
   fdOn: boolean;
@@ -413,8 +414,24 @@ export interface AvionicsSystemState {
   sdPowered: boolean;
   ap1Engaged: boolean;
   athrEngaged: boolean;
+  masterWarningLatched: boolean;
+  masterCautionLatched: boolean;
   fcu: FcuState;
   alerts: EcamAlert[];
+}
+
+export interface ExteriorLightsState {
+  nav: boolean;
+  beacon: boolean;
+  strobe: boolean;
+  landing: boolean;
+  taxi: boolean;
+}
+
+export interface AntiIceSystemState {
+  wing: boolean;
+  eng1: boolean;
+  eng2: boolean;
 }
 
 export interface AircraftSystemsState {
@@ -428,6 +445,8 @@ export interface AircraftSystemsState {
   flightControls: FlightControlsSystemState;
   gearBrakes: GearBrakesSystemState;
   avionics: AvionicsSystemState;
+  exteriorLights: ExteriorLightsState;
+  antiIce: AntiIceSystemState;
   faults: Record<FaultId, boolean>;
 }
 
@@ -574,10 +593,25 @@ export type SimCommand =
       pitch?: number;
       roll?: number;
       rudderDeg?: number;
+      rudderTrimDeg?: number;
     }
   | {
       type: 'COCKPIT_FLAP_LEVER';
       flapConfig: FlapConfigId;
       spoilersFrac?: number;
+    }
+  | {
+      type: 'SYS_LIGHT_SWITCH';
+      target: keyof ExteriorLightsState;
+      value?: boolean;
+    }
+  | {
+      type: 'SYS_ANTI_ICE_SWITCH';
+      target: keyof AntiIceSystemState;
+      value?: boolean;
+    }
+  | {
+      type: 'COCKPIT_MASTER_ACK';
+      level: 'WARNING' | 'CAUTION' | 'ALL';
     };
 

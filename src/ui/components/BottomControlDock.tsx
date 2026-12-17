@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
   Pause,
   Play,
   SkipForward,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { cockpitAudio } from '../../audio/CockpitAudioEngine';
 import type {
   AircraftState,
   CameraPresetId,
@@ -21,17 +24,20 @@ interface BottomControlDockProps {
 
 const CAMERA_LABELS: Array<{ id: CameraPresetId; label: string }> = [
   { id: 'overview', label: 'Overview' },
-  { id: 'wing-flaps', label: 'Wing & Flaps' },
+  { id: 'nose', label: 'Front' },
+  { id: 'wing-flaps', label: 'Side & Flaps' },
+  { id: 'empennage', label: 'Rear & Tail' },
   { id: 'nacelle', label: 'CFM56 Engine' },
-  { id: 'empennage', label: 'Empennage' },
   { id: 'planform', label: 'Planform' },
-  { id: 'nose', label: 'Nose & Gear' },
 ];
 
 const FLAP_STEPS: FlapConfigId[] = ['0', '1', '1+F', '2', '3', 'FULL'];
 
 export function BottomControlDock({ state }: BottomControlDockProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [audioOn, setAudioOn] = useState(() => cockpitAudio.isEnabled());
+
+  useEffect(() => cockpitAudio.subscribe(setAudioOn), []);
 
   const toggleRun = () => {
     simStore.dispatch({ type: 'SET_RUNNING', running: !state.clock.running });
@@ -283,6 +289,48 @@ export function BottomControlDock({ state }: BottomControlDockProps) {
                 }`}
               >
                 Aero Vectors
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const anyOn =
+                    state.systems.exteriorLights.landing ||
+                    state.systems.exteriorLights.strobe;
+                  simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'nav', value: true });
+                  simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'beacon', value: true });
+                  simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'strobe', value: !anyOn });
+                  simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'landing', value: !anyOn });
+                  simStore.dispatch({ type: 'SYS_LIGHT_SWITCH', target: 'taxi', value: !anyOn });
+                }}
+                aria-pressed={
+                  state.systems.exteriorLights.landing || state.systems.exteriorLights.strobe
+                }
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  state.systems.exteriorLights.landing || state.systems.exteriorLights.strobe
+                    ? 'border-amber-500 bg-amber-950/80 text-amber-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                Ext Lights
+              </button>
+
+              <button
+                type="button"
+                onClick={() => cockpitAudio.toggleEnabled()}
+                aria-pressed={audioOn}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  audioOn
+                    ? 'border-emerald-500 bg-emerald-950/80 text-emerald-300'
+                    : 'border-slate-700 bg-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                {audioOn ? (
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{audioOn ? 'Audio ON' : 'Audio'}</span>
               </button>
             </div>
           </div>

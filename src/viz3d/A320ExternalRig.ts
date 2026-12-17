@@ -268,6 +268,17 @@ export class A320ExternalRig {
   private readonly combustorMatLeft: THREE.MeshStandardMaterial;
   private readonly combustorMatRight: THREE.MeshStandardMaterial;
 
+  // Exterior Lighting emitters & cones
+  private readonly navRedMat: THREE.MeshStandardMaterial;
+  private readonly navGreenMat: THREE.MeshStandardMaterial;
+  private readonly navWhiteMat: THREE.MeshStandardMaterial;
+  private readonly beaconMat: THREE.MeshStandardMaterial;
+  private readonly strobeMat: THREE.MeshStandardMaterial;
+  private readonly landingLightMat: THREE.MeshStandardMaterial;
+  private readonly taxiLightMat: THREE.MeshStandardMaterial;
+  private readonly landingCones: THREE.Mesh[] = [];
+  private readonly taxiCone: THREE.Mesh;
+
   private readonly skinMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
@@ -629,6 +640,127 @@ export class A320ExternalRig {
       this.airframeGroup.add(group);
     }
 
+    // 6b. Exterior Lighting Array (NAV, Beacon, Strobe, Landing, Taxi)
+    const bulbGeo = new THREE.SphereGeometry(0.16, 12, 12);
+    const coneGeo = new THREE.ConeGeometry(1.5, 11, 16, 1, true);
+    coneGeo.rotateZ(Math.PI / 2);
+    this.disposables.push(bulbGeo, coneGeo);
+
+    this.navRedMat = new THREE.MeshStandardMaterial({
+      color: 0x450a0a,
+      emissive: 0xef4444,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    this.navGreenMat = new THREE.MeshStandardMaterial({
+      color: 0x052e16,
+      emissive: 0x22c55e,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    this.navWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      emissive: 0xf8fafc,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    this.beaconMat = new THREE.MeshStandardMaterial({
+      color: 0x450a0a,
+      emissive: 0xff2222,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    this.strobeMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      emissive: 0xffffff,
+      emissiveIntensity: 0,
+      roughness: 0.15,
+    });
+    this.landingLightMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      emissive: 0xfffbeb,
+      emissiveIntensity: 0,
+      roughness: 0.15,
+    });
+    this.taxiLightMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      emissive: 0xfef3c7,
+      emissiveIntensity: 0,
+      roughness: 0.15,
+    });
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(
+      this.navRedMat,
+      this.navGreenMat,
+      this.navWhiteMat,
+      this.beaconMat,
+      this.strobeMat,
+      this.landingLightMat,
+      this.taxiLightMat,
+      beamMat,
+    );
+
+    const portTip = sampleWingAtFrac(MAIN_WING_SPEC, -1, 1);
+    const stbdTip = sampleWingAtFrac(MAIN_WING_SPEC, 1, 1);
+
+    const portNav = new THREE.Mesh(bulbGeo, this.navRedMat);
+    portNav.position.set(portTip.xLE - 0.15, portTip.y + 0.05, portTip.z - 0.12);
+    const stbdNav = new THREE.Mesh(bulbGeo, this.navGreenMat);
+    stbdNav.position.set(stbdTip.xLE - 0.15, stbdTip.y + 0.05, stbdTip.z + 0.12);
+    const tailNav = new THREE.Mesh(bulbGeo, this.navWhiteMat);
+    tailNav.position.set(-18.85, 1.35, 0);
+
+    const portStrobe = new THREE.Mesh(bulbGeo, this.strobeMat);
+    portStrobe.position.set(portTip.xTE + 0.1, portTip.y + 0.05, portTip.z - 0.14);
+    const stbdStrobe = new THREE.Mesh(bulbGeo, this.strobeMat);
+    stbdStrobe.position.set(stbdTip.xTE + 0.1, stbdTip.y + 0.05, stbdTip.z + 0.14);
+    const tailStrobe = new THREE.Mesh(bulbGeo, this.strobeMat);
+    tailStrobe.position.set(-18.85, 1.55, 0);
+
+    const topBeacon = new THREE.Mesh(bulbGeo, this.beaconMat);
+    topBeacon.position.set(-1.5, 2.02, 0);
+    const bellyBeacon = new THREE.Mesh(bulbGeo, this.beaconMat);
+    bellyBeacon.position.set(2.0, -1.78, 0);
+
+    this.airframeGroup.add(
+      portNav,
+      stbdNav,
+      tailNav,
+      portStrobe,
+      stbdStrobe,
+      tailStrobe,
+      topBeacon,
+      bellyBeacon,
+    );
+
+    for (const side of [-1, 1] as const) {
+      const lamp = new THREE.Mesh(bulbGeo, this.landingLightMat);
+      lamp.position.set(2.9, -0.95, side * 2.25);
+      this.airframeGroup.add(lamp);
+
+      const cone = new THREE.Mesh(coneGeo, beamMat);
+      cone.position.set(8.4, -1.15, side * 2.25);
+      cone.visible = false;
+      this.airframeGroup.add(cone);
+      this.landingCones.push(cone);
+    }
+
+    const taxiBulb = new THREE.Mesh(bulbGeo, this.taxiLightMat);
+    taxiBulb.position.set(0.18, -1.25, 0);
+    this.gearNoseGroup.add(taxiBulb);
+    this.taxiCone = new THREE.Mesh(coneGeo, beamMat);
+    this.taxiCone.scale.set(0.7, 0.7, 0.7);
+    this.taxiCone.position.set(4.1, -1.45, 0);
+    this.taxiCone.visible = false;
+    this.gearNoseGroup.add(this.taxiCone);
+
     // 7. Foundation Engineering Overlays (X-Ray Structural Spars/Ribs, Body Axes, Dimensions)
     const sparMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
@@ -972,6 +1104,29 @@ export class A320ExternalRig {
     const egtR = propulsion.engines[1].egtC;
     this.combustorMatLeft.emissiveIntensity = THREE.MathUtils.clamp((egtL - 120) / 680, 0, 1.15);
     this.combustorMatRight.emissiveIntensity = THREE.MathUtils.clamp((egtR - 120) / 680, 0, 1.15);
+
+    // Exterior Lights Animation (powered by DC_BAT / AC buses)
+    const busPower =
+      electrical.buses.DC_BAT.energized || electrical.buses.AC1.energized;
+    const lt = state.systems.exteriorLights;
+    const tSec = state.clock.simTimeSec || performance.now() / 1000;
+    const navOn = busPower && lt.nav;
+    const beaconFlash = busPower && lt.beacon && Math.sin(tSec * Math.PI * 2.0) > 0.35;
+    const strobeMod = tSec % 1.25;
+    const strobeFlash =
+      busPower && lt.strobe && (strobeMod < 0.08 || (strobeMod > 0.16 && strobeMod < 0.24));
+    const landingOn = busPower && lt.landing;
+    const taxiOn = busPower && lt.taxi && surfaces.gearExtension > 0.8;
+
+    this.navRedMat.emissiveIntensity = navOn ? 2.4 : 0;
+    this.navGreenMat.emissiveIntensity = navOn ? 2.4 : 0;
+    this.navWhiteMat.emissiveIntensity = navOn ? 2.0 : 0;
+    this.beaconMat.emissiveIntensity = beaconFlash ? 3.2 : 0.08;
+    this.strobeMat.emissiveIntensity = strobeFlash ? 3.8 : 0;
+    this.landingLightMat.emissiveIntensity = landingOn ? 2.8 : 0;
+    this.taxiLightMat.emissiveIntensity = taxiOn ? 2.4 : 0;
+    for (const cone of this.landingCones) cone.visible = landingOn;
+    this.taxiCone.visible = taxiOn;
 
     this.axesGroup.visible = viewOptions.showBodyAxes;
     this.dimensionsGroup.visible = viewOptions.showDimensions;

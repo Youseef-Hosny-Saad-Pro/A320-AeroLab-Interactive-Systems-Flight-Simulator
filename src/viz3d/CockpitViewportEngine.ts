@@ -15,9 +15,10 @@ interface CockpitCameraTransform {
 
 const COCKPIT_CAMERA_PRESETS: Record<CockpitCameraId, CockpitCameraTransform> = {
   'capt-eye': { pos: [-0.44, 1.14, 0.78], target: [-0.16, 0.65, -0.72] },
+  mip: { pos: [-0.24, 0.72, 0.16], target: [-0.24, 0.56, -0.62] },
   fcu: { pos: [-0.05, 0.98, 0.14], target: [0.0, 0.79, -0.52] },
-  overhead: { pos: [0.0, 1.06, 0.46], target: [-0.04, 1.56, -0.08] },
-  pedestal: { pos: [0.0, 1.06, 0.42], target: [0.0, 0.42, -0.02] },
+  overhead: { pos: [0.0, 1.12, 0.64], target: [0.0, 1.58, -0.06] },
+  pedestal: { pos: [0.0, 1.08, 0.44], target: [0.0, 0.42, 0.04] },
 };
 
 function detectSoftwareWebGL(): boolean {
@@ -51,6 +52,11 @@ export class CockpitViewportEngine {
   private readonly onHoverControl?: (hit: CockpitInteractiveHit | null) => void;
   private readonly onActivateControl?: (controlId: CockpitControlId) => void;
   private readonly onContextLostCallback?: (lost: boolean) => void;
+
+  private readonly hoverHighlight: THREE.Mesh;
+  private readonly hoverBox = new THREE.Box3();
+  private readonly hoverSize = new THREE.Vector3();
+  private readonly hoverCenter = new THREE.Vector3();
 
   private readonly targetCamPos = new THREE.Vector3();
   private readonly targetLookAt = new THREE.Vector3();
@@ -118,8 +124,8 @@ export class CockpitViewportEngine {
     this.controls.target.set(...initCam.target);
     this.controls.enableDamping = !this.isSoftwareGl;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 0.35;
-    this.controls.maxDistance = 1.9;
+    this.controls.minDistance = 0.24;
+    this.controls.maxDistance = 1.95;
     this.controls.enablePan = false;
     this.controls.update();
 
@@ -135,13 +141,28 @@ export class CockpitViewportEngine {
     sunLight.position.set(-4, 6, -12);
     this.scene.add(sunLight);
 
-    const domeLight = new THREE.PointLight(0xffe7c2, 1.15, 4.5, 1.4);
-    domeLight.position.set(0, 1.46, 0.25);
+    const domeLight = new THREE.PointLight(0xffe7c2, 1.25, 4.5, 1.4);
+    domeLight.position.set(0, 1.42, 0.25);
     this.scene.add(domeLight);
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.rig = new A320CockpitRig(maxAniso);
     this.scene.add(this.rig.root);
+
+    // Subtle non-invasive cyan highlight cage for hovered 3D cockpit controls
+    const hlGeo = new THREE.BoxGeometry(1, 1, 1);
+    const hlMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.72,
+      depthTest: false,
+    });
+    this.hoverHighlight = new THREE.Mesh(hlGeo, hlMat);
+    this.hoverHighlight.visible = false;
+    this.hoverHighlight.renderOrder = 20;
+    this.scene.add(this.hoverHighlight);
+    this.disposables.push(hlGeo, hlMat);
 
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
@@ -189,6 +210,23 @@ export class CockpitViewportEngine {
     return { controlId, label };
   }
 
+  private syncHoverHighlight(): void {
+    if (!this.hoveredObj) {
+      this.hoverHighlight.visible = false;
+      return;
+    }
+    this.hoverBox.setFromObject(this.hoveredObj);
+    this.hoverBox.getSize(this.hoverSize);
+    this.hoverBox.getCenter(this.hoverCenter);
+    this.hoverHighlight.position.copy(this.hoverCenter);
+    this.hoverHighlight.scale.set(
+      Math.max(0.02, this.hoverSize.x + 0.01),
+      Math.max(0.02, this.hoverSize.y + 0.01),
+      Math.max(0.02, this.hoverSize.z + 0.01),
+    );
+    this.hoverHighlight.visible = true;
+  }
+
   private handlePointerDown = (e: PointerEvent): void => {
     this.pointerDownPos = { x: e.clientX, y: e.clientY };
   };
@@ -201,6 +239,7 @@ export class CockpitViewportEngine {
     const hit = this.pickInteractable();
     this.renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
     if (!hit) this.hoveredObj = null;
+    this.syncHoverHighlight();
     this.onHoverControl?.(hit);
   };
 
@@ -293,6 +332,9 @@ export class CockpitViewportEngine {
 
     this.controls.update();
     this.rig.syncFromState(state, nowMs);
+    if (this.hoveredObj) {
+      this.syncHoverHighlight();
+    }
     this.renderer.render(this.scene, this.camera);
     this.scheduleNextTick();
   };
@@ -314,6 +356,5 @@ export class CockpitViewportEngine {
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);
     }
-    void this.hoveredObj;
   }
 }

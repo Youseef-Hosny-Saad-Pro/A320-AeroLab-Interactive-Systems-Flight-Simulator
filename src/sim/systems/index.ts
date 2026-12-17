@@ -188,6 +188,7 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       activeLaw: coldDark ? 'MECH_BACKUP' : 'NORMAL',
       flapsPowered: !coldDark,
       slatsPowered: !coldDark,
+      rudderTrimDeg: 0,
       sidestick: { pitch: 0, roll: 0 },
     },
     gearBrakes: {
@@ -213,8 +214,22 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       sdPowered: !coldDark,
       ap1Engaged: cruise,
       athrEngaged: cruise,
+      masterWarningLatched: false,
+      masterCautionLatched: false,
       fcu: createInitialFcuState(scenarioId),
       alerts: [],
+    },
+    exteriorLights: {
+      nav: !coldDark,
+      beacon: !coldDark,
+      strobe: takeoffHold || airborne,
+      landing: takeoffHold || scenarioId === 'approach-conf2',
+      taxi: takeoffHold,
+    },
+    antiIce: {
+      wing: false,
+      eng1: false,
+      eng2: false,
     },
     faults: {
       GEN1_FAIL: false,

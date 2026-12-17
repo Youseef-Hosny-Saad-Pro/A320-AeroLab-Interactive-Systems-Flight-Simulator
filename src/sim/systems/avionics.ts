@@ -179,9 +179,40 @@ export function stepAvionicsSystem(
         message: 'PARK BRK ON',
       });
     }
+    if (sys.antiIce.wing || sys.antiIce.eng1 || sys.antiIce.eng2) {
+      alerts.push({
+        id: 'MEMO_ANTI_ICE',
+        level: 'MEMO',
+        system: 'ANTI ICE',
+        message: [
+          sys.antiIce.wing ? 'WING A.ICE' : '',
+          sys.antiIce.eng1 || sys.antiIce.eng2 ? 'ENG A.ICE' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    }
   }
 
   const order = { WARNING: 0, CAUTION: 1, MEMO: 2 } as const;
   alerts.sort((a, b) => order[a.level] - order[b.level]);
+
+  const prevHadWarn = av.alerts.some((a) => a.level === 'WARNING');
+  const prevHadCaut = av.alerts.some((a) => a.level === 'CAUTION');
+  const hasWarn = av.ewdPowered && alerts.some((a) => a.level === 'WARNING');
+  const hasCaut = av.ewdPowered && alerts.some((a) => a.level === 'CAUTION');
+
+  if (!hasWarn) {
+    av.masterWarningLatched = false;
+  } else if (!prevHadWarn) {
+    av.masterWarningLatched = true;
+  }
+
+  if (!hasCaut) {
+    av.masterCautionLatched = false;
+  } else if (!prevHadCaut) {
+    av.masterCautionLatched = true;
+  }
+
   av.alerts = alerts;
 }

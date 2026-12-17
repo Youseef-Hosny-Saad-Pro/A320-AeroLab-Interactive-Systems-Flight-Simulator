@@ -96,9 +96,10 @@ function stepSingleEngine(
       const rawThrust = slsMax * Math.pow(n1Ratio, 2.35) * lapse;
       eng.thrustKn = eng.reverseSelected ? -rawThrust * 0.42 : rawThrust;
 
-      // Bleed extraction penalty adds ~18 C EGT [APPROX]
+      // Bleed extraction penalty adds ~18 C EGT + ~9 C nacelle anti-ice bleed [APPROX]
       const bleedOn = idx === 0 ? sys.pneumatic.eng1BleedSwitch : sys.pneumatic.eng2BleedSwitch;
-      const bleedPenaltyC = bleedOn && !sys.apu.bleedValveOpen ? 18 : 0;
+      const antiIceOn = idx === 0 ? sys.antiIce.eng1 : sys.antiIce.eng2;
+      const bleedPenaltyC = (bleedOn && !sys.apu.bleedValveOpen ? 18 : 0) + (antiIceOn ? 9 : 0);
       const ambientOffsetC = (atm.temperatureC - 15) * 0.65;
       const targetEgt = clamp(410 + eng.tla * 430 + bleedPenaltyC + ambientOffsetC, 320, 935);
       eng.egtC = eng.egtC + (targetEgt - eng.egtC) * Math.min(1, 1.6 * dt);
