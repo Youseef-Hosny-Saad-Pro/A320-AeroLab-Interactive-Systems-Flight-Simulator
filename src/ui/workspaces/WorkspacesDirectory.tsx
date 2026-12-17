@@ -1,0 +1,135 @@
+import type { WorkspaceId } from '../../core/types/aircraft';
+import { PHASE_ROADMAP_ITEMS } from '../../data/reference/equations';
+
+interface WorkspacesDirectoryProps {
+  activeWorkspace: WorkspaceId;
+  onSelectWorkspace: (ws: WorkspaceId) => void;
+}
+
+export function WorkspacesDirectory({
+  activeWorkspace,
+  onSelectWorkspace,
+}: WorkspacesDirectoryProps) {
+  const activeItem = PHASE_ROADMAP_ITEMS.find(
+    (item) => item.workspaceId === activeWorkspace,
+  );
+
+  return (
+    <div className="mx-auto max-w-[1320px] space-y-6 p-6">
+      {activeItem && (
+        <section className="rounded-xl border border-slate-800 bg-[#121b29] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-xs text-slate-400">
+                Scheduled Module · {activeItem.phase} · Depends on {activeItem.dependsOn}
+              </div>
+              <h2 className="mt-1 font-display text-xl font-semibold text-white">
+                {activeItem.title}
+              </h2>
+              <p className="mt-2 max-w-3xl text-sm text-slate-300">
+                {activeItem.summary}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectWorkspace('cockpit')}
+              className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 whitespace-nowrap shrink-0"
+            >
+              Return to 3D Aircraft
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className="rounded-xl border border-slate-800 bg-[#121b29] p-6">
+        <div className="border-b border-slate-800 pb-4">
+          <h2 className="font-display text-lg font-semibold text-white">
+            A320 AeroLab — 10-Section Workspace Architecture
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Phase 1 Foundation provides the 3D A320-214 Viewport, ISA & Mass Workbench, and Technical Reference Library while establishing module boundaries for Phases 2–6.
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('cockpit')}
+            className="rounded-lg border border-sky-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-sky-400"
+          >
+            <div className="text-xs text-sky-400">Phase 1 Active · 3D Airframe</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              3D Aircraft & Surface Rig
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Composite A320-214 model with articulated flaps, slats, gear, X-Ray spars, and camera presets.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('aircraft-performance')}
+            className="rounded-lg border border-sky-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-sky-400"
+          >
+            <div className="text-xs text-sky-400">Phase 1 Active · ISA & Mass</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Aircraft Performance (ISA & CG)
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Interactive ISA 1976 atmosphere solver, compressible CAS/TAS/Mach, and CG %MAC envelope.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('technical-reference')}
+            className="rounded-lg border border-sky-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-sky-400"
+          >
+            <div className="text-xs text-sky-400">Phase 1 Active · Reference</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Technical Reference Library
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Provenance-tagged A320-214 specifications and Phase 1 governing equations.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('aircraft-systems')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 2 Active · 9 Subsystems</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Aircraft Systems Lab
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Electrical AC/DC, APU, Fuel, Bleed, CFM56, Hydraulics/PTU, FBW Laws, ECS & Fault Injection.
+            </p>
+          </button>
+
+          {PHASE_ROADMAP_ITEMS.filter(
+            (item) =>
+              item.workspaceId !== 'cockpit' &&
+              item.workspaceId !== 'aircraft-systems',
+          ).map((item) => (
+            <button
+              key={item.workspaceId}
+              type="button"
+              onClick={() => onSelectWorkspace(item.workspaceId as WorkspaceId)}
+              className="rounded-lg border border-slate-800 bg-[#0b111a] p-4 text-left transition-colors hover:border-slate-600"
+            >
+              <div className="text-xs text-slate-400">
+                {item.phase} · {item.dependsOn}
+              </div>
+              <div className="mt-1 font-display text-base font-semibold text-slate-100">
+                {item.title}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-400">{item.summary}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

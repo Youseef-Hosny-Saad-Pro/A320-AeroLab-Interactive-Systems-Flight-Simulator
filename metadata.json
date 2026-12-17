@@ -1,0 +1,6 @@
+{
+  "name": "A320 AeroLab",
+  "description": "Interactive Airbus A320 aircraft engineering, systems, and flight training simulator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

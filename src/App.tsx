@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react';
+import type { WorkspaceId } from './core/types/aircraft';
+import { simStore, useAircraftState } from './state/SimStore';
+import { BottomControlDock } from './ui/components/BottomControlDock';
+import { TelemetryOverlay } from './ui/components/TelemetryOverlay';
+import { ViewportCanvas } from './ui/components/ViewportCanvas';
+import { IsaMassWorkspace } from './ui/workspaces/IsaMassWorkspace';
+import { ReferenceWorkspace } from './ui/workspaces/ReferenceWorkspace';
+import { SystemsLabWorkspace } from './ui/workspaces/SystemsLabWorkspace';
+import { WorkspacesDirectory } from './ui/workspaces/WorkspacesDirectory';
+
+const TOP_NAV_ITEMS: Array<{ id: WorkspaceId; label: string }> = [
+  { id: 'cockpit', label: '3D Aircraft' },
+  { id: 'aircraft-systems', label: 'Systems Lab' },
+  { id: 'aircraft-performance', label: 'ISA & Mass' },
+  { id: 'technical-reference', label: 'Reference' },
+  { id: 'flight-training', label: 'Workspaces' },
+];
+
+export default function App() {
+  const [workspace, setWorkspace] = useState<WorkspaceId>('cockpit');
+  const aircraftState = useAircraftState();
+
+  useEffect(() => {
+    if (workspace === 'cockpit') return;
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const dt = (now - last) / 1000;
+      last = now;
+      simStore.tickFromRenderLoop(dt, now);
+    }, 80);
+    return () => window.clearInterval(id);
+  }, [workspace]);
+
+  const handleReset = () => {
+    simStore.dispatch({ type: 'LOAD_SCENARIO', scenarioId: 'cold-dark-apron' });
+    simStore.dispatch({
+      type: 'SET_VIEW_OPTIONS',
+      cameraPreset: 'overview',
+      xrayMode: false,
+      showBodyAxes: false,
+      showDimensions: false,
+    });
+  };
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b111a] text-slate-100">
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-8 border-b border-slate-800 bg-[#0d1521] px-6">
+        <button
+          type="button"
+          onClick={() => setWorkspace('cockpit')}
+          className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+        >
+          A320 AeroLab
+        </button>
+
+        <nav
+          aria-label="Primary Workspaces"
+          className="flex items-center gap-6 overflow-x-auto text-sm font-medium"
+        >
+          {TOP_NAV_ITEMS.map((item) => {
+            const active =
+              workspace === item.id ||
+              (item.id === 'flight-training' &&
+                workspace !== 'cockpit' &&
+                workspace !== 'aircraft-performance' &&
+                workspace !== 'technical-reference' &&
+                workspace !== 'aircraft-systems');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setWorkspace(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`border-b-2 py-4 transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'border-sky-500 text-white'
+                    : 'border-transparent text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center shrink-0">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 whitespace-nowrap shrink-0"
+          >
+            Reset Aircraft
+          </button>
+        </div>
+      </header>
+
+      <main
+        className="relative flex-1 overflow-y-auto"
+        data-workspace={workspace}
+        data-scenario={aircraftState.scenarioId}
+        data-running={aircraftState.clock.running ? 'true' : 'false'}
+      >
+        {workspace === 'cockpit' && (
+          <div className="relative h-full w-full">
+            <ViewportCanvas />
+            <TelemetryOverlay state={aircraftState} />
+            <BottomControlDock state={aircraftState} />
+          </div>
+        )}
+
+        {workspace === 'aircraft-systems' && (
+          <SystemsLabWorkspace state={aircraftState} />
+        )}
+
+        {workspace === 'aircraft-performance' && (
+          <IsaMassWorkspace state={aircraftState} />
+        )}
+
+        {workspace === 'technical-reference' && <ReferenceWorkspace />}
+
+        {workspace !== 'cockpit' &&
+          workspace !== 'aircraft-systems' &&
+          workspace !== 'aircraft-performance' &&
+          workspace !== 'technical-reference' && (
+            <WorkspacesDirectory
+              activeWorkspace={workspace}
+              onSelectWorkspace={setWorkspace}
+            />
+          )}
+      </main>
+    </div>
+  );
+}
