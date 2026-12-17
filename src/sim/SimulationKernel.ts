@@ -563,6 +563,80 @@ export class SimulationKernel {
         harmonizeSystems = true;
         break;
       }
+      case 'COCKPIT_FCU_CONTROL': {
+        const fcu = sys.avionics.fcu;
+        const p = cmd.patch;
+        if (p.fdOn !== undefined) fcu.fdOn = p.fdOn;
+        if (p.lsOn !== undefined) fcu.lsOn = p.lsOn;
+        if (p.spdManaged !== undefined) fcu.spdManaged = p.spdManaged;
+        if (p.machMode !== undefined) fcu.machMode = p.machMode;
+        if (p.selectedSpdKt !== undefined) {
+          fcu.selectedSpdKt = clamp(Math.round(p.selectedSpdKt), 100, 399);
+        }
+        if (p.selectedMach !== undefined) {
+          fcu.selectedMach = clamp(Number(p.selectedMach.toFixed(2)), 0.4, 0.84);
+        }
+        if (p.hdgManaged !== undefined) fcu.hdgManaged = p.hdgManaged;
+        if (p.selectedHdgDeg !== undefined) {
+          fcu.selectedHdgDeg = ((Math.round(p.selectedHdgDeg) % 360) + 360) % 360;
+        }
+        if (p.altManaged !== undefined) fcu.altManaged = p.altManaged;
+        if (p.selectedAltFt !== undefined) {
+          fcu.selectedAltFt = clamp(Math.round(p.selectedAltFt / 100) * 100, 100, 41000);
+        }
+        if (p.vsFpm !== undefined) {
+          fcu.vsFpm = clamp(Math.round(p.vsFpm / 100) * 100, -6000, 6000);
+        }
+        if (p.fpaMode !== undefined) fcu.fpaMode = p.fpaMode;
+        if (p.locArmed !== undefined) fcu.locArmed = p.locArmed;
+        if (p.apprArmed !== undefined) {
+          fcu.apprArmed = p.apprArmed;
+          if (p.apprArmed) fcu.locArmed = true;
+        }
+        if (p.baroHpa !== undefined) {
+          fcu.baroHpa = clamp(Math.round(p.baroHpa), 950, 1050);
+        }
+        if (p.baroStd !== undefined) fcu.baroStd = p.baroStd;
+        if (p.ndMode !== undefined) fcu.ndMode = p.ndMode;
+        if (p.ndRangeNm !== undefined) fcu.ndRangeNm = p.ndRangeNm;
+        if (p.sdPage !== undefined) fcu.sdPage = p.sdPage;
+        harmonizeSystems = true;
+        break;
+      }
+      case 'COCKPIT_SIDESTICK': {
+        const fc = sys.flightControls;
+        const nextPitch =
+          cmd.pitch !== undefined ? clamp(cmd.pitch, -1, 1) : fc.sidestick.pitch;
+        const nextRoll =
+          cmd.roll !== undefined ? clamp(cmd.roll, -1, 1) : fc.sidestick.roll;
+        fc.sidestick = { pitch: nextPitch, roll: nextRoll };
+
+        // Map stick commands onto surface deflections when hydraulic / FBW is available
+        const hydAvail = fc.activeLaw !== 'MECH_BACKUP';
+        if (hydAvail) {
+          const authority = fc.activeLaw === 'NORMAL' ? 1 : 0.78;
+          this.state.surfaces.elevatorDeg = clamp(-nextPitch * 18 * authority, -30, 17);
+          const ail = clamp(nextRoll * 22 * authority, -25, 25);
+          this.state.surfaces.aileronLeftDeg = ail;
+          this.state.surfaces.aileronRightDeg = -ail;
+        }
+        if (cmd.rudderDeg !== undefined) {
+          this.state.surfaces.rudderDeg = clamp(cmd.rudderDeg, -30, 30);
+        }
+        break;
+      }
+      case 'COCKPIT_FLAP_LEVER': {
+        const cfg: FlapConfigId = cmd.flapConfig;
+        this.state.surfaces.flapConfig = cfg;
+        this.targetFlapDeg = FLAP_SCHEDULE[cfg].flapDeg;
+        this.targetSlatDeg = FLAP_SCHEDULE[cfg].slatDeg;
+        this.surfacePreviewBypass = false;
+        if (cmd.spoilersFrac !== undefined) {
+          this.state.surfaces.spoilersFrac = clamp(cmd.spoilersFrac, 0, 1);
+        }
+        harmonizeSystems = true;
+        break;
+      }
     }
 
     if (harmonizeSystems) {

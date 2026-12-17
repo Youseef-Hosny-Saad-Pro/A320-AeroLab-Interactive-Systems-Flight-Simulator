@@ -99,13 +99,17 @@ class SimStore {
             { ...sys.propulsion.engines[1] },
           ],
         },
-        flightControls: { ...sys.flightControls },
+        flightControls: {
+          ...sys.flightControls,
+          sidestick: { ...sys.flightControls.sidestick },
+        },
         gearBrakes: {
           ...sys.gearBrakes,
           brakeTempC: [sys.gearBrakes.brakeTempC[0], sys.gearBrakes.brakeTempC[1]],
         },
         avionics: {
           ...sys.avionics,
+          fcu: { ...sys.avionics.fcu },
           alerts: sys.avionics.alerts.map((a) => ({ ...a })),
         },
         faults: { ...sys.faults },

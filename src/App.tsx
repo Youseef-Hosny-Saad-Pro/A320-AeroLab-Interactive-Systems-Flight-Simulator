@@ -4,16 +4,17 @@ import { simStore, useAircraftState } from './state/SimStore';
 import { BottomControlDock } from './ui/components/BottomControlDock';
 import { TelemetryOverlay } from './ui/components/TelemetryOverlay';
 import { ViewportCanvas } from './ui/components/ViewportCanvas';
+import { CockpitWorkspace } from './ui/workspaces/CockpitWorkspace';
 import { IsaMassWorkspace } from './ui/workspaces/IsaMassWorkspace';
 import { ReferenceWorkspace } from './ui/workspaces/ReferenceWorkspace';
 import { SystemsLabWorkspace } from './ui/workspaces/SystemsLabWorkspace';
 import { WorkspacesDirectory } from './ui/workspaces/WorkspacesDirectory';
 
 const TOP_NAV_ITEMS: Array<{ id: WorkspaceId; label: string }> = [
-  { id: 'cockpit', label: '3D Aircraft' },
+  { id: 'cockpit', label: 'Cockpit' },
+  { id: 'airframe', label: '3D Aircraft' },
   { id: 'aircraft-systems', label: 'Systems Lab' },
   { id: 'aircraft-performance', label: 'ISA & Mass' },
-  { id: 'technical-reference', label: 'Reference' },
   { id: 'flight-training', label: 'Workspaces' },
 ];
 
@@ -22,7 +23,7 @@ export default function App() {
   const aircraftState = useAircraftState();
 
   useEffect(() => {
-    if (workspace === 'cockpit') return;
+    if (workspace === 'cockpit' || workspace === 'airframe') return;
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
@@ -44,6 +45,13 @@ export default function App() {
     });
   };
 
+  const showDirectory =
+    workspace !== 'cockpit' &&
+    workspace !== 'airframe' &&
+    workspace !== 'aircraft-systems' &&
+    workspace !== 'aircraft-performance' &&
+    workspace !== 'technical-reference';
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b111a] text-slate-100">
       {/* Strict 3-Zone Top Bar Contract */}
@@ -63,11 +71,8 @@ export default function App() {
           {TOP_NAV_ITEMS.map((item) => {
             const active =
               workspace === item.id ||
-              (item.id === 'flight-training' &&
-                workspace !== 'cockpit' &&
-                workspace !== 'aircraft-performance' &&
-                workspace !== 'technical-reference' &&
-                workspace !== 'aircraft-systems');
+              (item.id === 'flight-training' && showDirectory) ||
+              (item.id === 'flight-training' && workspace === 'technical-reference');
             return (
               <button
                 key={item.id}
@@ -103,7 +108,9 @@ export default function App() {
         data-scenario={aircraftState.scenarioId}
         data-running={aircraftState.clock.running ? 'true' : 'false'}
       >
-        {workspace === 'cockpit' && (
+        {workspace === 'cockpit' && <CockpitWorkspace state={aircraftState} />}
+
+        {workspace === 'airframe' && (
           <div className="relative h-full w-full">
             <ViewportCanvas />
             <TelemetryOverlay state={aircraftState} />
@@ -121,15 +128,12 @@ export default function App() {
 
         {workspace === 'technical-reference' && <ReferenceWorkspace />}
 
-        {workspace !== 'cockpit' &&
-          workspace !== 'aircraft-systems' &&
-          workspace !== 'aircraft-performance' &&
-          workspace !== 'technical-reference' && (
-            <WorkspacesDirectory
-              activeWorkspace={workspace}
-              onSelectWorkspace={setWorkspace}
-            />
-          )}
+        {showDirectory && (
+          <WorkspacesDirectory
+            activeWorkspace={workspace}
+            onSelectWorkspace={setWorkspace}
+          />
+        )}
       </main>
     </div>
   );

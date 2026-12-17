@@ -13,6 +13,7 @@ import { stepFlightControlsSystem } from './flightControls';
 import { stepGearBrakesSystem } from './gearBrakes';
 import { stepEcsSystem } from './ecs';
 import { stepAvionicsSystem, updateAdiruAlignment } from './avionics';
+import { createInitialFcuState } from '../avionics/efis';
 
 export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSystemsState {
   const coldDark = scenarioId === 'cold-dark-apron';
@@ -187,9 +188,10 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       activeLaw: coldDark ? 'MECH_BACKUP' : 'NORMAL',
       flapsPowered: !coldDark,
       slatsPowered: !coldDark,
+      sidestick: { pitch: 0, roll: 0 },
     },
     gearBrakes: {
-      gearLeverDown: !airborne,
+      gearLeverDown: !cruise,
       antiSkidSwitchOn: true,
       parkingBrakeOn: coldDark || takeoffHold,
       autobrake: takeoffHold ? 'MAX' : scenarioId === 'approach-conf2' ? 'MED' : 'OFF',
@@ -211,6 +213,7 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       sdPowered: !coldDark,
       ap1Engaged: cruise,
       athrEngaged: cruise,
+      fcu: createInitialFcuState(scenarioId),
       alerts: [],
     },
     faults: {

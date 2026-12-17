@@ -35,7 +35,7 @@ export function WorkspacesDirectory({
               onClick={() => onSelectWorkspace('cockpit')}
               className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 whitespace-nowrap shrink-0"
             >
-              Return to 3D Aircraft
+              Return to Cockpit
             </button>
           </div>
         </section>
@@ -47,7 +47,7 @@ export function WorkspacesDirectory({
             A320 AeroLab — 10-Section Workspace Architecture
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Phase 1 Foundation provides the 3D A320-214 Viewport, ISA & Mass Workbench, and Technical Reference Library while establishing module boundaries for Phases 2–6.
+            Phases 1–3 deliver the 3D Aircraft Airframe, 9-Subsystem Simulation Lab, and Interactive Cockpit & EFIS/ECAM Avionics Suite while establishing module boundaries for Phases 4–6.
           </p>
         </div>
 
@@ -55,6 +55,20 @@ export function WorkspacesDirectory({
           <button
             type="button"
             onClick={() => onSelectWorkspace('cockpit')}
+            className="rounded-lg border border-emerald-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-emerald-400"
+          >
+            <div className="text-xs text-emerald-400">Phase 3 Active · Flight Deck</div>
+            <div className="mt-1 font-display text-base font-semibold text-white">
+              Cockpit & Avionics (EFIS / ECAM)
+            </div>
+            <p className="mt-1.5 text-xs text-slate-400">
+              Interactive 3D Flight Deck, Glareshield FCU, PFD with 5-column FMA, ND, E/WD, and ECAM System Display.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectWorkspace('airframe')}
             className="rounded-lg border border-sky-500/50 bg-[#0b111a] p-4 text-left transition-colors hover:border-sky-400"
           >
             <div className="text-xs text-sky-400">Phase 1 Active · 3D Airframe</div>
@@ -90,7 +104,7 @@ export function WorkspacesDirectory({
               Technical Reference Library
             </div>
             <p className="mt-1.5 text-xs text-slate-400">
-              Provenance-tagged A320-214 specifications and Phase 1 governing equations.
+              Provenance-tagged A320-214 specifications and governing physics equations.
             </p>
           </button>
 

@@ -19,6 +19,7 @@ export interface ProvenancedValue<T = number | string> {
 
 export type WorkspaceId =
   | 'cockpit'
+  | 'airframe'
   | 'flight-training'
   | 'aircraft-systems'
   | 'engineering-lab'
@@ -312,6 +313,10 @@ export interface FlightControlsSystemState {
   activeLaw: FlightControlLaw;
   flapsPowered: boolean;
   slatsPowered: boolean;
+  sidestick: {
+    pitch: number; // -1..+1 (+ = nose up)
+    roll: number;  // -1..+1 (+ = right wing down)
+  };
 }
 
 export type AutobrakeMode = 'OFF' | 'LO' | 'MED' | 'MAX';
@@ -336,6 +341,33 @@ export interface EcamAlert {
   message: string;
 }
 
+export type NdMode = 'ROSE_NAV' | 'ARC' | 'PLAN' | 'VOR';
+export type NdRangeNm = 10 | 20 | 40 | 80 | 160 | 320;
+export type SdPageId = 'ENG' | 'BLEED' | 'ELEC' | 'HYD' | 'FUEL' | 'FCTL' | 'COND' | 'DOOR';
+export type CockpitCameraId = 'capt-eye' | 'fcu' | 'overhead' | 'pedestal';
+
+export interface FcuState {
+  fdOn: boolean;
+  lsOn: boolean;
+  spdManaged: boolean;
+  machMode: boolean;
+  selectedSpdKt: number;
+  selectedMach: number;
+  hdgManaged: boolean;
+  selectedHdgDeg: number;
+  altManaged: boolean;
+  selectedAltFt: number;
+  vsFpm: number;
+  fpaMode: boolean;
+  locArmed: boolean;
+  apprArmed: boolean;
+  baroHpa: number;
+  baroStd: boolean;
+  ndMode: NdMode;
+  ndRangeNm: NdRangeNm;
+  sdPage: SdPageId;
+}
+
 export interface AvionicsSystemState {
   adiru1On: boolean;
   adiru2On: boolean;
@@ -347,6 +379,7 @@ export interface AvionicsSystemState {
   sdPowered: boolean;
   ap1Engaged: boolean;
   athrEngaged: boolean;
+  fcu: FcuState;
   alerts: EcamAlert[];
 }
 
@@ -490,5 +523,20 @@ export type SimCommand =
       type: 'SYS_TOGGLE_FAULT';
       fault: FaultId;
       active?: boolean;
+    }
+  | {
+      type: 'COCKPIT_FCU_CONTROL';
+      patch: Partial<FcuState>;
+    }
+  | {
+      type: 'COCKPIT_SIDESTICK';
+      pitch?: number;
+      roll?: number;
+      rudderDeg?: number;
+    }
+  | {
+      type: 'COCKPIT_FLAP_LEVER';
+      flapConfig: FlapConfigId;
+      spoilersFrac?: number;
     };
 

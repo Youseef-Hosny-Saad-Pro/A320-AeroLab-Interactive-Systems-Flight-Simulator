@@ -242,8 +242,12 @@ export class ViewportEngine {
     window.addEventListener('resize', this.handleResize);
 
     // Initial sync & kick off continuous simulation render loop
-    this.syncPresetFromState(this.getState(), true);
-    this.rig.syncFromState(this.getState(), 0);
+    const initState = this.getState();
+    this.apronMesh.visible = initState.kinematics.onGround;
+    this.contactShadow.visible = initState.kinematics.onGround;
+    this.syncPresetFromState(initState, true);
+    this.rig.syncFromState(initState, 0);
+    this.renderer.render(this.scene, this.camera);
     this.scheduleNextTick();
   }
 
