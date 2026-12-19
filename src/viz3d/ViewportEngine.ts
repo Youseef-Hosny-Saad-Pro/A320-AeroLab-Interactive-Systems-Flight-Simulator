@@ -11,8 +11,12 @@ interface CameraPresetTransform {
 
 const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetTransform> = {
   overview: { pos: [28, 12.5, 29], target: [0, 3.2, 0] },
+  'left-profile': { pos: [0, 4.4, -39], target: [0, 3.2, 0] },
+  'right-profile': { pos: [0, 4.4, 39], target: [0, 3.2, 0] },
   'wing-flaps': { pos: [-9, 5.2, 22], target: [-1.2, 3.0, 2.0] },
+  wingbox: { pos: [6.0, 9.8, 12.5], target: [0.6, 2.8, 3.2] },
   nacelle: { pos: [11.5, 3.1, 11.5], target: [2.8, 2.0, 5.75] },
+  gear: { pos: [14.0, 2.1, 7.8], target: [4.8, 1.4, 0] },
   empennage: { pos: [-30, 8.2, 12], target: [-10, 4.6, 0] },
   planform: { pos: [0, 44, 0.1], target: [0, 3.0, 0] },
   nose: { pos: [28, 4.6, 8.5], target: [8, 3.2, 0] },
@@ -356,7 +360,11 @@ export class ViewportEngine {
       // Tile scale: 380m diameter / 16 repeats = 23.75m per UV repeat
       this.apronTex.offset.y = -(state.flightDynamics.runwayDistanceM / 23.75) % 1;
     }
-    this.rig.syncFromState(state, state.clock.running ? elapsedSec * state.clock.timeScale : 0);
+    this.rig.syncFromState(
+      state,
+      state.clock.running ? elapsedSec * state.clock.timeScale : 0,
+      elapsedSec || 0.016,
+    );
 
     this.renderer.render(this.scene, this.camera);
     this.scheduleNextTick();

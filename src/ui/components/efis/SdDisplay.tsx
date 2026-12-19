@@ -184,17 +184,38 @@ export function SdDisplay({ state }: SdDisplayProps) {
 
           {page === 'DOOR' && (
             <div className="space-y-1.5 text-[11px]">
-              <div>FWD / AFT CABIN DOORS: <span className="text-emerald-400">CLOSED · {state.kinematics.onGround ? 'DISARMED' : 'ARMED'}</span></div>
-              <div>FWD / AFT CARGO DOORS: <span className="text-emerald-400">CLOSED · LOCKED</span></div>
-              <div>CREW OXY PRESSURE: <span className="text-emerald-400">1850 PSI</span></div>
+              <div>
+                FWD CABIN:{' '}
+                <span className={sys.doors.fwdCabinClosed ? 'text-emerald-400' : 'text-amber-400'}>
+                  {sys.doors.fwdCabinClosed ? 'CLOSED' : 'OPEN'} · {sys.doors.slidesArmed ? 'ARMED' : 'DISARMED'}
+                </span>
+              </div>
+              <div>
+                AFT CABIN:{' '}
+                <span className={sys.doors.aftCabinClosed ? 'text-emerald-400' : 'text-amber-400'}>
+                  {sys.doors.aftCabinClosed ? 'CLOSED' : 'OPEN'} · {sys.doors.slidesArmed ? 'ARMED' : 'DISARMED'}
+                </span>
+              </div>
+              <div>
+                CARGO DOORS:{' '}
+                <span className={sys.doors.cargoClosed ? 'text-emerald-400' : 'text-amber-400'}>
+                  {sys.doors.cargoClosed ? 'CLOSED · LOCKED' : 'UNLOCKED / OPEN'}
+                </span>
+              </div>
+              <div>
+                CREW OXY PRESSURE:{' '}
+                <span className="text-emerald-400">{Math.round(sys.doors.crewOxygenPsi)} PSI</span>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Permanent Lower SD Footer (TAT / SAT / GW / UTC) */}
+      {/* Permanent Lower SD Footer (Compressible TAT / SAT / GW) */}
       <div className="flex items-center justify-between border-t border-slate-800 pt-1 text-[10px] text-emerald-400 tabular-nums">
-        <span>TAT {Math.round(state.atmosphere.temperatureC + 6)}°C</span>
+        <span>
+          TAT {Math.round(state.atmosphere.temperatureK * (1 + 0.196 * state.kinematics.mach * state.kinematics.mach) - 273.15)}°C
+        </span>
         <span>GW {Math.round(state.massBalance.totalMassKg)} KG</span>
         <span>SAT {Math.round(state.atmosphere.temperatureC)}°C</span>
       </div>

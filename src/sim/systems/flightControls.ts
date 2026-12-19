@@ -36,11 +36,17 @@ export function stepFlightControlsSystem(sys: AircraftSystemsState): void {
     activeLaw = 'NORMAL';
   }
 
+  const g = sys.hydraulic.availGreen > 0.5;
+  const b = sys.hydraulic.availBlue > 0.5;
+  const y = sys.hydraulic.availYellow > 0.5;
+
   fc.activeLaw = activeLaw;
-  fc.flapsPowered =
-    (sys.hydraulic.availGreen > 0.5 || sys.hydraulic.availYellow > 0.5) &&
-    (dcEss || dc2);
-  fc.slatsPowered =
-    (sys.hydraulic.availGreen > 0.5 || sys.hydraulic.availBlue > 0.5) &&
-    (dcEss || dc2);
+  fc.flapsPowered = (g || y) && (dcEss || dc2);
+  fc.slatsPowered = (g || b) && (dcEss || dc2);
+  fc.aileronsPowered = (g || b) && anyElac;
+  fc.elevatorsPowered = (g || b || y) && (anyElac || anySec);
+  fc.rudderPowered = g || b || y;
+  fc.thsPowered = g || y;
+  fc.spoilersAvailCount =
+    anySec ? (g ? 2 : 0) + (b ? 1 : 0) + (y ? 2 : 0) : 0;
 }

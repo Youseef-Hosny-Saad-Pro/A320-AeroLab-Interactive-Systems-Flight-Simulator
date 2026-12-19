@@ -36,15 +36,47 @@ export function EngineeringLabWorkspace({ state }: EngineeringLabWorkspaceProps)
     [selectedId],
   );
 
-  const [altitudeFt, setAltitudeFt] = useState<number>(
+  const [liveLinked, setLiveLinked] = useState<boolean>(true);
+  const [manualAltFt, setManualAltFt] = useState<number>(
     activeExp.sweep.defaultConstAltitudeFt,
   );
-  const [massKg, setMassKg] = useState<number>(activeExp.sweep.defaultConstMassKg);
-  const [flapConfig, setFlapConfig] = useState<FlapConfigId>(
+  const [manualMassKg, setManualMassKg] = useState<number>(
+    activeExp.sweep.defaultConstMassKg,
+  );
+  const [manualFlapConfig, setManualFlapConfig] = useState<FlapConfigId>(
     activeExp.sweep.defaultFlapConfig,
   );
   const [minVal, setMinVal] = useState<number>(activeExp.sweep.min);
   const [maxVal, setMaxVal] = useState<number>(activeExp.sweep.max);
+
+  const altitudeFt = liveLinked ? Math.round(state.atmosphere.altitudeFt) : manualAltFt;
+  const massKg = liveLinked ? Math.round(state.massBalance.totalMassKg) : manualMassKg;
+  const flapConfig = liveLinked ? state.surfaces.flapConfig : manualFlapConfig;
+
+  const setAltitudeFt = (val: number) => {
+    if (liveLinked) {
+      setManualMassKg(massKg);
+      setManualFlapConfig(flapConfig);
+      setLiveLinked(false);
+    }
+    setManualAltFt(val);
+  };
+  const setMassKg = (val: number) => {
+    if (liveLinked) {
+      setManualAltFt(altitudeFt);
+      setManualFlapConfig(flapConfig);
+      setLiveLinked(false);
+    }
+    setManualMassKg(val);
+  };
+  const setFlapConfig = (cfg: FlapConfigId) => {
+    if (liveLinked) {
+      setManualAltFt(altitudeFt);
+      setManualMassKg(massKg);
+      setLiveLinked(false);
+    }
+    setManualFlapConfig(cfg);
+  };
 
   const filteredExperiments = useMemo(
     () =>
@@ -58,18 +90,21 @@ export function EngineeringLabWorkspace({ state }: EngineeringLabWorkspaceProps)
     const exp = ENGINEERING_EXPERIMENTS.find((e) => e.id === expId);
     if (!exp) return;
     setSelectedId(expId);
-    setAltitudeFt(exp.sweep.defaultConstAltitudeFt);
-    setMassKg(exp.sweep.defaultConstMassKg);
-    setFlapConfig(exp.sweep.defaultFlapConfig);
     setMinVal(exp.sweep.min);
     setMaxVal(exp.sweep.max);
     setSelectedPointIdx(Math.floor(15 / 2));
+    if (!liveLinked) {
+      setManualAltFt(exp.sweep.defaultConstAltitudeFt);
+      setManualMassKg(exp.sweep.defaultConstMassKg);
+      setManualFlapConfig(exp.sweep.defaultFlapConfig);
+    }
   };
 
   const syncFromLiveAircraft = () => {
-    setAltitudeFt(Math.round(state.atmosphere.altitudeFt));
-    setMassKg(Math.round(state.massBalance.totalMassKg));
-    setFlapConfig(state.surfaces.flapConfig);
+    setManualAltFt(Math.round(state.atmosphere.altitudeFt));
+    setManualMassKg(Math.round(state.massBalance.totalMassKg));
+    setManualFlapConfig(state.surfaces.flapConfig);
+    setLiveLinked(true);
   };
 
   const applySetupToLiveSim = () => {
@@ -169,10 +204,14 @@ export function EngineeringLabWorkspace({ state }: EngineeringLabWorkspaceProps)
           <button
             type="button"
             onClick={syncFromLiveAircraft}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0b111a] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500 hover:text-white whitespace-nowrap shrink-0"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+              liveLinked
+                ? 'border-emerald-500/70 bg-emerald-950/60 text-emerald-300'
+                : 'border-amber-500/60 bg-[#0b111a] text-amber-300 hover:border-sky-500 hover:text-white'
+            }`}
           >
-            <RefreshCw className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-            <span>Sync From Live Aircraft</span>
+            <RefreshCw className={`h-3.5 w-3.5 ${liveLinked ? 'text-emerald-400' : 'text-amber-400'}`} aria-hidden="true" />
+            <span>{liveLinked ? 'Live Aircraft Linked' : 'Sandbox · Re-Link Live'}</span>
           </button>
 
           <button

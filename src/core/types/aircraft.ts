@@ -32,11 +32,24 @@ export type WorkspaceId =
 
 export type CameraPresetId =
   | 'overview'
+  | 'left-profile'
+  | 'right-profile'
   | 'wing-flaps'
+  | 'wingbox'
   | 'nacelle'
+  | 'gear'
   | 'empennage'
   | 'planform'
   | 'nose';
+
+export type ViewRenderMode = 'solid' | 'wireframe' | 'xray' | 'edges';
+export type IsolatedAirframePart =
+  | 'all'
+  | 'wing'
+  | 'fuselage'
+  | 'propulsion'
+  | 'gear'
+  | 'empennage';
 
 export type FlapConfigId = '0' | '1' | '1+F' | '2' | '3' | 'FULL';
 
@@ -101,6 +114,7 @@ export interface ControlSurfacesState {
   spoilersFrac: number;     // 0..1
   gearExtension: number;    // 0 = retracted, 1 = extended
   n1Percent: [number, number];
+  previewActive: boolean;
 }
 
 export interface MassBalanceState {
@@ -131,9 +145,17 @@ export interface KinematicsState {
   alphaDeg: number;
 }
 
+export interface EnvironmentState {
+  windDirDeg: number;
+  windKt: number;
+}
+
 export interface ViewOptionsState {
   cameraPreset: CameraPresetId;
   xrayMode: boolean;
+  renderMode: ViewRenderMode;
+  explodedFactor: number;
+  isolatedPart: IsolatedAirframePart;
   showBodyAxes: boolean;
   showDimensions: boolean;
   showAeroVectors: boolean;
@@ -220,6 +242,7 @@ export interface ElectricalSystemState {
   gen1LoadPct: number;
   gen2LoadPct: number;
   apuGenLoadPct: number;
+  galleyShed: boolean;
   buses: Record<ElectricalBusInfo['id'], ElectricalBusInfo>;
 }
 
@@ -347,6 +370,11 @@ export interface FlightControlsSystemState {
   activeLaw: FlightControlLaw;
   flapsPowered: boolean;
   slatsPowered: boolean;
+  aileronsPowered: boolean;
+  elevatorsPowered: boolean;
+  rudderPowered: boolean;
+  thsPowered: boolean;
+  spoilersAvailCount: number;
   rudderTrimDeg: number; // -20..+20 (+ = nose/TE left)
   sidestick: {
     pitch: number; // -1..+1 (+ = nose up)
@@ -365,6 +393,9 @@ export interface GearBrakesSystemState {
   nwsAvailable: boolean;
   normalBrakesAvail: boolean;
   altBrakesAvail: boolean;
+  overspeedCaution: boolean;
+  noseGearCompression: number;
+  mainGearCompression: number;
   accumulatorPsi: number;
   brakeTempC: [number, number];
 }
@@ -432,6 +463,15 @@ export interface AntiIceSystemState {
   wing: boolean;
   eng1: boolean;
   eng2: boolean;
+  icingSeverity: number; // 0..1 ice accretion on wings/cowls
+}
+
+export interface DoorsOxygenState {
+  fwdCabinClosed: boolean;
+  aftCabinClosed: boolean;
+  cargoClosed: boolean;
+  slidesArmed: boolean;
+  crewOxygenPsi: number;
 }
 
 export interface AircraftSystemsState {
@@ -447,6 +487,7 @@ export interface AircraftSystemsState {
   avionics: AvionicsSystemState;
   exteriorLights: ExteriorLightsState;
   antiIce: AntiIceSystemState;
+  doors: DoorsOxygenState;
   faults: Record<FaultId, boolean>;
 }
 
@@ -462,6 +503,7 @@ export interface AircraftState {
   scenarioId: ScenarioId;
   clock: SimulationClockState;
   atmosphere: AtmosphereState;
+  environment: EnvironmentState;
   kinematics: KinematicsState;
   massBalance: MassBalanceState;
   surfaces: ControlSurfacesState;
@@ -475,7 +517,14 @@ export type SimCommand =
   | { type: 'STEP_SIM'; dtSec?: number }
   | { type: 'SET_TIME_SCALE'; scale: number }
   | { type: 'LOAD_SCENARIO'; scenarioId: ScenarioId }
-  | { type: 'SET_ENVIRONMENT'; altitudeFt?: number; deltaIsaC?: number; tasKt?: number }
+  | {
+      type: 'SET_ENVIRONMENT';
+      altitudeFt?: number;
+      deltaIsaC?: number;
+      tasKt?: number;
+      windDirDeg?: number;
+      windKt?: number;
+    }
   | {
       type: 'SET_MASS_LOAD';
       payloadKg?: number;
@@ -498,6 +547,9 @@ export type SimCommand =
       type: 'SET_VIEW_OPTIONS';
       cameraPreset?: CameraPresetId;
       xrayMode?: boolean;
+      renderMode?: ViewRenderMode;
+      explodedFactor?: number;
+      isolatedPart?: IsolatedAirframePart;
       showBodyAxes?: boolean;
       showDimensions?: boolean;
       showAeroVectors?: boolean;
@@ -547,7 +599,7 @@ export type SimCommand =
     }
   | {
       type: 'SYS_ECS_SWITCH';
-      target: 'pack1' | 'pack2' | 'packFlow' | 'pressAuto' | 'manualVs';
+      target: 'pack1' | 'pack2' | 'packFlow' | 'pressAuto' | 'manualVs' | 'landingElev';
       value?: boolean | 'LO' | 'NORM' | 'HI' | number;
     }
   | {
@@ -607,7 +659,12 @@ export type SimCommand =
     }
   | {
       type: 'SYS_ANTI_ICE_SWITCH';
-      target: keyof AntiIceSystemState;
+      target: 'wing' | 'eng1' | 'eng2';
+      value?: boolean;
+    }
+  | {
+      type: 'SYS_DOOR_CONTROL';
+      target: 'fwdCabin' | 'aftCabin' | 'cargo' | 'slides';
       value?: boolean;
     }
   | {

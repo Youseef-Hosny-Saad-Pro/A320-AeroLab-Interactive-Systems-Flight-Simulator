@@ -49,6 +49,7 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       gen1LoadPct: coldDark ? 0 : 32,
       gen2LoadPct: coldDark ? 0 : 30,
       apuGenLoadPct: 0,
+      galleyShed: false,
       buses: {
         AC1: { id: 'AC1', energized: !coldDark, voltageV: coldDark ? 0 : 115, frequencyHz: coldDark ? 0 : 400, source: coldDark ? 'NONE' : 'GEN1', loadKva: 0 },
         AC2: { id: 'AC2', energized: !coldDark, voltageV: coldDark ? 0 : 115, frequencyHz: coldDark ? 0 : 400, source: coldDark ? 'NONE' : 'GEN2', loadKva: 0 },
@@ -188,6 +189,11 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       activeLaw: coldDark ? 'MECH_BACKUP' : 'NORMAL',
       flapsPowered: !coldDark,
       slatsPowered: !coldDark,
+      aileronsPowered: !coldDark,
+      elevatorsPowered: !coldDark,
+      rudderPowered: !coldDark,
+      thsPowered: !coldDark,
+      spoilersAvailCount: coldDark ? 0 : 5,
       rudderTrimDeg: 0,
       sidestick: { pitch: 0, roll: 0 },
     },
@@ -200,6 +206,9 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       nwsAvailable: takeoffHold,
       normalBrakesAvail: !coldDark,
       altBrakesAvail: !coldDark,
+      overspeedCaution: false,
+      noseGearCompression: coldDark || takeoffHold ? 0.52 : 0,
+      mainGearCompression: coldDark || takeoffHold ? 0.58 : 0,
       accumulatorPsi: coldDark ? 1850 : 3000,
       brakeTempC: [32, 32],
     },
@@ -230,6 +239,14 @@ export function createInitialSystemsState(scenarioId: ScenarioId): AircraftSyste
       wing: false,
       eng1: false,
       eng2: false,
+      icingSeverity: 0,
+    },
+    doors: {
+      fwdCabinClosed: true,
+      aftCabinClosed: true,
+      cargoClosed: true,
+      slidesArmed: !coldDark,
+      crewOxygenPsi: 1850,
     },
     faults: {
       GEN1_FAIL: false,
@@ -261,17 +278,17 @@ export function stepAllSystems(
   fuelWingRightKg: number;
 } {
   const sys = state.systems;
-  const { tasKt, onGround, mach } = state.kinematics;
+  const { tasKt, casKt, onGround, mach } = state.kinematics;
   const atm = state.atmosphere;
 
   stepElectricalSystem(sys, tasKt, onGround, dt);
   const nextFuel = stepFuelSystem(sys, state.massBalance, atm.altitudeFt, dt);
   stepApuSystem(sys, dt);
   stepPneumaticSystem(sys, onGround, dt);
-  stepPropulsionSystem(sys, atm, mach, dt);
+  stepPropulsionSystem(sys, atm, mach, onGround, dt);
   stepHydraulicSystem(sys, tasKt, dt);
   stepEcsSystem(sys, atm, onGround, dt);
-  stepGearBrakesSystem(sys, tasKt, onGround, dt);
+  stepGearBrakesSystem(sys, tasKt, casKt, state.surfaces.gearExtension, onGround, dt);
   updateAdiruAlignment(sys);
   stepFlightControlsSystem(sys);
   stepAvionicsSystem(sys, onGround);

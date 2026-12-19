@@ -176,3 +176,59 @@ test('FBW Normal Law protects against stall while Direct Law permits full stall'
   assert.equal(directEnd.systems.flightControls.activeLaw, 'DIRECT');
   assert.ok(directEnd.kinematics.alphaDeg > 13);
 });
+
+test('Phase 0.5: OEI asymmetric thrust induces yaw rate and wind shifts groundSpeedKt vs tasKt', () => {
+  const oei = new SimulationKernel('cruise-fl350');
+  oei.dispatch({ type: 'SYS_AVIONICS_SWITCH', target: 'ap1', value: false });
+  oei.dispatch({ type: 'SYS_TOGGLE_FAULT', fault: 'ENG1_FLAMEOUT', active: true });
+  for (let i = 0; i < 20; i++) {
+    oei.dispatch({ type: 'STEP_SIM', dtSec: 1 / 60 });
+  }
+  const oeiEarly = oei.getState();
+  assert.ok(
+    oeiEarly.flightDynamics.bodyRatesDegPerSec.r < -0.3,
+    `Expected initial negative yaw rate (nose left toward failed ENG1), got ${oeiEarly.flightDynamics.bodyRatesDegPerSec.r}`,
+  );
+  for (let i = 0; i < 100; i++) {
+    oei.dispatch({ type: 'STEP_SIM', dtSec: 1 / 60 });
+  }
+  const oeiState = oei.getState();
+  assert.ok(
+    oeiState.kinematics.eulerDeg.yaw < 94.5,
+    `Expected net left heading swing toward failed ENG1 (< 94.5 deg), got ${oeiState.kinematics.eulerDeg.yaw}`,
+  );
+  assert.ok(
+    oeiState.flightDynamics.betaDeg > 0.3,
+    `Expected positive sideslip (> 0.3 deg) from left yaw swing, got ${oeiState.flightDynamics.betaDeg}`,
+  );
+
+  // Wind drift test: direct headwind reduces GS below TAS
+  const windKernel = new SimulationKernel('cruise-fl350');
+  windKernel.dispatch({ type: 'SET_ENVIRONMENT', windDirDeg: 95, windKt: 50 });
+  windKernel.dispatch({ type: 'STEP_SIM', dtSec: 1 / 60 });
+  const wState = windKernel.getState();
+  assert.ok(
+    wState.flightDynamics.groundSpeedKt < wState.kinematics.tasKt - 30,
+    `Expected headwind GS < TAS - 30, got GS=${wState.flightDynamics.groundSpeedKt}, TAS=${wState.kinematics.tasKt}`,
+  );
+
+  // Aerodynamic icing penalty reduces stall AoA and increases parasitic drag
+  const cleanAero = computeAerodynamics({
+    alphaDeg: 8, betaDeg: 0, tasMps: 120, mach: 0.35, dynamicPressurePa: 6000,
+    altitudeAglM: 2000, flapDeg: 0, slatDeg: 0, gearExtension: 0, spoilersFrac: 0,
+    elevatorDeg: 0, aileronLeftDeg: 0, aileronRightDeg: 0, rudderDeg: 0, thsTrimDeg: 0,
+    cgPercentMac: 26, massKg: 64000, thrustN: 0, bodyRatesRadPerSec: { p: 0, q: 0, r: 0 },
+    alphaProtActive: false, highSpeedProtActive: false, icingSeverity: 0,
+  });
+  const icedAero = computeAerodynamics({
+    alphaDeg: 8, betaDeg: 0, tasMps: 120, mach: 0.35, dynamicPressurePa: 6000,
+    altitudeAglM: 2000, flapDeg: 0, slatDeg: 0, gearExtension: 0, spoilersFrac: 0,
+    elevatorDeg: 0, aileronLeftDeg: 0, aileronRightDeg: 0, rudderDeg: 0, thsTrimDeg: 0,
+    cgPercentMac: 26, massKg: 64000, thrustN: 0, bodyRatesRadPerSec: { p: 0, q: 0, r: 0 },
+    alphaProtActive: false, highSpeedProtActive: false, icingSeverity: 0.9,
+  });
+  assert.ok(icedAero.state.stallAlphaDeg < cleanAero.state.stallAlphaDeg - 2.5);
+  assert.ok(icedAero.state.cl < cleanAero.state.cl - 0.08, `Expected lower CL under icing: clean=${cleanAero.state.cl}, iced=${icedAero.state.cl}`);
+  assert.ok(icedAero.state.cd > cleanAero.state.cd + 0.008, `Expected higher CD under icing: clean=${cleanAero.state.cd}, iced=${icedAero.state.cd}`);
+});
+

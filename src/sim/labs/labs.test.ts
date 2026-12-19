@@ -115,5 +115,7 @@ describe('Phase 6 — Engineering Laboratories Pure Physics Engines', () => {
       'Thin-wall cylinder hoop stress = 2 * axial stress',
     );
     assert.ok(cruise1g.fuselageHoopStressMpa > 55 && cruise1g.fuselageHoopStressMpa < 70);
+    assert.ok(Number.isFinite(cruise1g.peakTwistDeg) && Number.isFinite(cruise1g.stations[0].torqueKnM));
+    assert.ok(Math.abs(pullUp25g.peakTwistDeg) > Math.abs(cruise1g.peakTwistDeg));
   });
 });

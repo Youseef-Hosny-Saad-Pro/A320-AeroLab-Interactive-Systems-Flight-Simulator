@@ -60,6 +60,7 @@ class SimStore {
       ...s,
       clock: { ...s.clock },
       atmosphere: { ...s.atmosphere },
+      environment: { ...s.environment },
       kinematics: {
         ...s.kinematics,
         positionNedM: { ...s.kinematics.positionNedM },
@@ -119,6 +120,7 @@ class SimStore {
         },
         exteriorLights: { ...sys.exteriorLights },
         antiIce: { ...sys.antiIce },
+        doors: { ...sys.doors },
         faults: { ...sys.faults },
       },
       flightDynamics: {

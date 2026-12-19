@@ -1,5 +1,5 @@
 import type { AircraftState } from '../../../core/types/aircraft';
-import { computeEfisTelemetry, DEMO_FLIGHT_PLAN } from '../../../sim/avionics/efis';
+import { computeEfisTelemetry, computeNdWaypoints } from '../../../sim/avionics/efis';
 
 interface NdDisplayProps {
   state: AircraftState;
@@ -35,7 +35,8 @@ export function NdDisplay({ state }: NdDisplayProps) {
   const hdgRad = ((efis.headingDeg - 90) * Math.PI) / 180;
   const bugAngleDeg = fcu.selectedHdgDeg - efis.headingDeg;
 
-  const waypointPoints = DEMO_FLIGHT_PLAN.map((wp) => {
+  const liveWaypoints = computeNdWaypoints(state);
+  const waypointPoints = liveWaypoints.map((wp) => {
     const relDeg = fcu.ndMode === 'PLAN' ? wp.bearingDeg : wp.bearingDeg - efis.headingDeg;
     const rad = ((relDeg - 90) * Math.PI) / 180;
     const r = Math.min(1.05, wp.distNm / rangeNm) * radius;
@@ -46,6 +47,10 @@ export function NdDisplay({ state }: NdDisplayProps) {
     };
   });
 
+  const activeWp =
+    state.scenarioId === 'approach-conf2'
+      ? liveWaypoints[0]
+      : liveWaypoints.find((w) => w.id === 'NARAK') ?? liveWaypoints[1];
   const polyPoints = waypointPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
   return (
@@ -56,21 +61,22 @@ export function NdDisplay({ state }: NdDisplayProps) {
       data-nd-mode={fcu.ndMode}
       data-nd-range={fcu.ndRangeNm}
     >
-      {/* Top Bar: GS / TAS / Active Waypoint */}
+      {/* Top Bar: Live GS / TAS / Wind / Active Waypoint */}
       <div className="flex items-start justify-between text-[10px] leading-tight tabular-nums">
         <div>
           <div className="text-slate-400">
-            GS <span className="font-bold text-emerald-400">{Math.round(state.kinematics.tasKt)}</span>{' '}
+            GS <span className="font-bold text-emerald-400">{Math.round(state.flightDynamics.groundSpeedKt)}</span>{' '}
             TAS <span className="font-bold text-emerald-400">{Math.round(state.kinematics.tasKt)}</span>
           </div>
           <div className="mt-0.5 text-emerald-400">
-            290° / 18 KT <span className="text-slate-500">· {fcu.ndMode}</span>
+            {String(state.environment.windDirDeg).padStart(3, '0')}° / {Math.round(state.environment.windKt)} KT{' '}
+            <span className="text-slate-500">· {fcu.ndMode}</span>
           </div>
         </div>
         <div className="text-right">
-          <div className="font-bold text-emerald-400">NARAK</div>
+          <div className="font-bold text-emerald-400">{activeWp.id}</div>
           <div className="text-sky-400">
-            {Math.min(rangeNm, 28).toFixed(1)} NM · FL190
+            {activeWp.distNm.toFixed(1)} NM · {activeWp.altConstraint ?? '—'}
           </div>
         </div>
       </div>

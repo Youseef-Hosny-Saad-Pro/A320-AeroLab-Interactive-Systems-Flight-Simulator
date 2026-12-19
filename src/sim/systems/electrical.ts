@@ -112,11 +112,20 @@ export function stepElectricalSystem(
     (sys.fuel.pumpCenter2 ? 2.1 : 0) +
     (sys.fuel.pumpRight1 ? 1.8 : 0) +
     (sys.fuel.pumpRight2 ? 1.8 : 0);
-  const hydPumpLoad =
-    (sys.hydraulic.blueElecPumpSwitch ? 14.0 : 0) +
-    (sys.hydraulic.yellowElecPumpSwitch ? 14.0 : 0);
-  const ac1Load = ac1On ? 18.0 + fuelPumpLoad * 0.5 + (sys.hydraulic.blueElecPumpSwitch ? 14 : 0) : 0;
-  const ac2Load = ac2On ? 16.0 + fuelPumpLoad * 0.5 + (sys.hydraulic.yellowElecPumpSwitch ? 14 : 0) : 0;
+  const singleMainGenOnly =
+    (gen1Avail !== gen2Avail) && !apuGenAvail && !extPwrAvail;
+  const rawGalleyLoad = 5.5;
+  const galleyShed =
+    singleMainGenOnly || emerGenAvail || (ac1On && ac2On && (!gen1Avail || !gen2Avail) && !apuGenAvail && !extPwrAvail);
+  elec.galleyShed = galleyShed;
+  const galleyPerSide = galleyShed ? 0 : rawGalleyLoad;
+
+  const ac1Load = ac1On
+    ? 12.5 + galleyPerSide + fuelPumpLoad * 0.5 + (sys.hydraulic.blueElecPumpSwitch ? 14 : 0)
+    : 0;
+  const ac2Load = ac2On
+    ? 10.5 + galleyPerSide + fuelPumpLoad * 0.5 + (sys.hydraulic.yellowElecPumpSwitch ? 14 : 0)
+    : 0;
   const acEssLoad = acEssOn ? 6.5 : 0;
 
   elec.buses = {

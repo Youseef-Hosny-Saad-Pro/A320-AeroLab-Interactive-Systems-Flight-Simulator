@@ -888,7 +888,7 @@ export class A320CockpitRig {
     setBtn('rudder-trim-right', 0x38bdf8, fc.rudderTrimDeg > 0.1 && dcBat);
 
     // 6. Throttle 3D CanvasTexture repaint (~7 Hz or whenever key telemetry shifts)
-    const sig = `${state.scenarioId}|${sys.avionics.pfdCaptPowered}|${sys.avionics.ndCaptPowered}|${sys.avionics.adiruAlignedCount}|${Math.round(state.kinematics.casKt)}|${Math.round(state.atmosphere.altitudeFt / 50)}|${sys.avionics.fcu.selectedAltFt}|${sys.avionics.fcu.selectedHdgDeg}|${sys.avionics.fcu.ndMode}|${sys.avionics.fcu.sdPage}|${Math.round(sys.propulsion.engines[0].n1Pct)}|${state.surfaces.flapConfig}|${sys.avionics.ap1Engaged}|${sys.avionics.athrEngaged}|${fc.rudderTrimDeg.toFixed(1)}`;
+    const sig = `${state.scenarioId}|${sys.avionics.pfdCaptPowered}|${sys.avionics.ndCaptPowered}|${sys.avionics.adiruAlignedCount}|${Math.round(state.kinematics.casKt)}|${Math.round(state.atmosphere.altitudeFt / 50)}|${sys.avionics.fcu.baroHpa}|${sys.avionics.fcu.baroStd}|${state.environment.windKt}|${sys.avionics.fcu.selectedAltFt}|${sys.avionics.fcu.selectedHdgDeg}|${sys.avionics.fcu.ndMode}|${sys.avionics.fcu.sdPage}|${Math.round(sys.propulsion.engines[0].n1Pct)}|${state.surfaces.flapConfig}|${sys.avionics.ap1Engaged}|${sys.avionics.athrEngaged}|${fc.rudderTrimDeg.toFixed(1)}`;
     if (sig !== this.lastScreenSig || nowMs - this.lastScreenDrawMs > 160) {
       this.lastScreenSig = sig;
       this.lastScreenDrawMs = nowMs;
@@ -983,14 +983,16 @@ export class A320CockpitRig {
         ctx.lineTo(140, 178);
         ctx.stroke();
         ctx.fillStyle = '#22c55e';
-        ctx.font = 'bold 12px monospace';
+        ctx.font = 'bold 11px monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(`${fcu.ndMode} · ${fcu.ndRangeNm}NM`, 10, 22);
+        ctx.fillText(`GS ${Math.round(state.flightDynamics.groundSpeedKt)} · ${state.environment.windDirDeg}°/${Math.round(state.environment.windKt)}KT`, 10, 20);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(`${fcu.ndMode} · ${fcu.ndRangeNm}NM`, 10, 36);
       }
       this.ndTex.needsUpdate = true;
     }
 
-    // 3. Standby ISIS Canvas (powered on DC ESS)
+    // 3. Standby ISIS Canvas (powered on DC ESS, synchronized with FCU baro)
     {
       const ctx = this.isisCanvas.getContext('2d')!;
       ctx.fillStyle = '#060a10';
@@ -1022,7 +1024,7 @@ export class A320CockpitRig {
         ctx.lineTo(116, 96);
         ctx.stroke();
 
-        // Standby Airspeed & Altitude boxes
+        // Standby Airspeed & Baro Altitude boxes
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(4, 76, 38, 40);
         ctx.fillRect(140, 76, 48, 40);
@@ -1030,7 +1032,7 @@ export class A320CockpitRig {
         ctx.font = 'bold 13px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`${Math.round(state.kinematics.casKt)}`, 23, 100);
-        ctx.fillText(`${Math.round(state.atmosphere.altitudeFt)}`, 164, 100);
+        ctx.fillText(`${Math.round(efis.altitudeFt)}`, 164, 100);
         ctx.fillStyle = '#94a3b8';
         ctx.font = 'bold 11px monospace';
         ctx.fillText('ISIS STBY', 96, 18);

@@ -76,9 +76,20 @@ export function stepFuelSystem(
     const leftDraw = (ffEng1 + ffApu) * dt;
     const rightDraw = ffEng2 * dt;
     if (fuel.crossfeedOpen) {
-      const half = (leftDraw + rightDraw) * 0.5;
-      fuelWingLeftKg = clamp(fuelWingLeftKg - half, 0, 6200);
-      fuelWingRightKg = clamp(fuelWingRightKg - half, 0, 6200);
+      const totalDraw = leftDraw + rightDraw;
+      if (leftPumpOn && !rightPumpOn && fuelWingLeftKg > 1) {
+        const takeL = Math.min(fuelWingLeftKg, totalDraw);
+        fuelWingLeftKg = clamp(fuelWingLeftKg - takeL, 0, 6200);
+        fuelWingRightKg = clamp(fuelWingRightKg - (totalDraw - takeL), 0, 6200);
+      } else if (rightPumpOn && !leftPumpOn && fuelWingRightKg > 1) {
+        const takeR = Math.min(fuelWingRightKg, totalDraw);
+        fuelWingRightKg = clamp(fuelWingRightKg - takeR, 0, 6200);
+        fuelWingLeftKg = clamp(fuelWingLeftKg - (totalDraw - takeR), 0, 6200);
+      } else {
+        const half = totalDraw * 0.5;
+        fuelWingLeftKg = clamp(fuelWingLeftKg - half, 0, 6200);
+        fuelWingRightKg = clamp(fuelWingRightKg - half, 0, 6200);
+      }
     } else {
       fuelWingLeftKg = clamp(fuelWingLeftKg - leftDraw, 0, 6200);
       fuelWingRightKg = clamp(fuelWingRightKg - rightDraw, 0, 6200);

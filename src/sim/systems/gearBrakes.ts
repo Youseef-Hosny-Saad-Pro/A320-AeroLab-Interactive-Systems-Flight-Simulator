@@ -4,6 +4,8 @@ import type { AircraftSystemsState } from '../../core/types/aircraft';
 export function stepGearBrakesSystem(
   sys: AircraftSystemsState,
   tasKt: number,
+  casKt: number,
+  gearExtension: number,
   onGround: boolean,
   dt: number,
 ): void {
@@ -33,6 +35,7 @@ export function stepGearBrakesSystem(
     !gb.parkingBrakeOn &&
     (dcEss || dc2) &&
     tasKt <= 130;
+  gb.overspeedCaution = gearExtension > 0.1 && casKt > 280;
 
   // Simple educational brake cooling toward ambient
   const targetTemp = gb.parkingBrakeOn && onGround ? 55 : 32;

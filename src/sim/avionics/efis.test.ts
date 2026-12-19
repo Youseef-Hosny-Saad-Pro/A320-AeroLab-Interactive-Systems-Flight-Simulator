@@ -58,3 +58,26 @@ test('V-speed schedule reflects flap configuration V_FE and weight-based Green D
   assert.ok(afterStick.surfaces.aileronLeftDeg !== 0);
   assert.ok(afterStick.surfaces.elevatorDeg !== 0);
 });
+
+test('Phase 0.5: QNH baro offset shifts indicated altitude without changing radio altimeter, plus spatial ILS & ND waypoints', async () => {
+  const { computeNdWaypoints } = await import('./efis');
+  const kernel = new SimulationKernel('approach-conf2');
+  kernel.dispatch({ type: 'COCKPIT_FCU_CONTROL', patch: { baroStd: false, baroHpa: 1013, lsOn: true } });
+  const stdEfis = computeEfisTelemetry(kernel.getState());
+
+  kernel.dispatch({ type: 'COCKPIT_FCU_CONTROL', patch: { baroHpa: 1023 } });
+  const highQnhEfis = computeEfisTelemetry(kernel.getState());
+
+  assert.ok(
+    Math.abs((highQnhEfis.altitudeFt - stdEfis.altitudeFt) - 273) < 2,
+    'Baro QNH +10 hPa raises indicated altitude by ~273 ft',
+  );
+  assert.equal(highQnhEfis.radioAltFt, stdEfis.radioAltFt, 'Radio altimeter remains pure AGL');
+  assert.ok(Math.abs(stdEfis.ilsLocDots) < 1.0, 'Approach preset starts near RWY 27L localizer centerline');
+  assert.ok(Math.abs(stdEfis.ilsGsDots) < 2.5, 'Approach preset has valid spatial glideslope angle');
+
+  const wps = computeNdWaypoints(kernel.getState());
+  const lfbo = wps.find((w) => w.id === 'LFBO')!;
+  assert.ok(lfbo.distNm > 5 && lfbo.distNm < 10, `Expected LFBO ~7.4 NM away on approach, got ${lfbo.distNm}`);
+});
+

@@ -159,3 +159,61 @@ test('Flight control law degradation (NORMAL -> ALTERNATE -> DIRECT) & ECS cabin
   assert.equal(alerts[0].level, 'WARNING');
   assert.equal(alerts[0].id, 'ENG1_FAIL');
 });
+
+test('Phase 0.5: Bleed & anti-ice thrust lapse/TSFC penalty, crossfeed balancing, and icing accretion', () => {
+  // 1. Bleed & anti-ice reduce thrust and raise fuel flow
+  const clean = new SimulationKernel('cruise-fl350');
+  clean.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng1Bleed', value: false });
+  clean.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng2Bleed', value: false });
+  stepForSeconds(clean, 1.0);
+
+  const bled = new SimulationKernel('cruise-fl350');
+  bled.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng1Bleed', value: true });
+  bled.dispatch({ type: 'SYS_PNEU_SWITCH', target: 'eng2Bleed', value: true });
+  bled.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'eng1', value: true });
+  bled.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'wing', value: true });
+  stepForSeconds(bled, 1.0);
+
+  assert.ok(
+    bled.getState().systems.propulsion.totalThrustKn < clean.getState().systems.propulsion.totalThrustKn,
+    'Active bleed + anti-ice reduces net engine thrust',
+  );
+  assert.ok(
+    bled.getState().systems.propulsion.totalFuelFlowKgSec > clean.getState().systems.propulsion.totalFuelFlowKgSec,
+    'Active bleed + anti-ice increases fuel flow (TSFC penalty)',
+  );
+
+  // 2. Asymmetric wing pump crossfeed burns preferentially from pressurized tank
+  const xf = new SimulationKernel('cruise-fl350');
+  xf.dispatch({ type: 'SET_MASS_LOAD', fuelCenterKg: 0, fuelWingLeftKg: 5000, fuelWingRightKg: 5000 });
+  xf.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpCenter1', value: false });
+  xf.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpCenter2', value: false });
+  xf.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpRight1', value: false });
+  xf.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'pumpRight2', value: false });
+  xf.dispatch({ type: 'SYS_FUEL_SWITCH', target: 'crossfeed', value: true });
+  stepForSeconds(xf, 6.0);
+  assert.ok(
+    xf.getState().massBalance.fuelWingLeftKg < xf.getState().massBalance.fuelWingRightKg,
+    'Crossfeed draws from pressurized left tank while right pumps are off',
+  );
+
+  // 3. Atmospheric icing accumulates inside -22..+2°C band, triggers caution, and clears with WAI ON
+  const ice = new SimulationKernel('approach-conf2');
+  ice.dispatch({ type: 'SET_ENVIRONMENT', altitudeFt: 10000, deltaIsaC: -8 });
+  stepForSeconds(ice, 12.0);
+  const icedState = ice.getState();
+  assert.ok(icedState.systems.antiIce.icingSeverity > 0.25, 'Wing ice accumulates in cold icing band');
+  assert.ok(
+    icedState.systems.avionics.alerts.some((a) => a.id === 'ICE_DETECTED'),
+    'ECAM raises ICE_DETECTED caution',
+  );
+
+  const beforeClear = icedState.systems.antiIce.icingSeverity;
+  ice.dispatch({ type: 'SYS_ANTI_ICE_SWITCH', target: 'wing', value: true });
+  stepForSeconds(ice, 5.0);
+  assert.ok(
+    ice.getState().systems.antiIce.icingSeverity < beforeClear,
+    'Thermal Wing Anti-Ice clears accumulated ice',
+  );
+});
+

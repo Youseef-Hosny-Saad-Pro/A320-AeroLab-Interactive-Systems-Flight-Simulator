@@ -121,6 +121,18 @@ export function createInitialAircraftState(
   );
   const yawDeg =
     scenarioId === 'cruise-fl350' ? 95 : scenarioId === 'approach-conf2' ? 272 : 270;
+  const environment =
+    scenarioId === 'cruise-fl350'
+      ? { windDirDeg: 310, windKt: 42 }
+      : scenarioId === 'approach-conf2'
+        ? { windDirDeg: 240, windKt: 16 }
+        : scenarioId === 'takeoff-hold-rwy'
+          ? { windDirDeg: 270, windKt: 0 }
+          : { windDirDeg: 0, windKt: 0 };
+  const initialNedPos =
+    scenarioId === 'approach-conf2'
+      ? { x: 80, y: 13700, z: -atm.altitudeM }
+      : { x: 0, y: 0, z: -atm.altitudeM };
 
   // For steady cruise preset, initialize exact 1g level trim alpha & pitch
   let alphaDeg = preset.alphaDeg;
@@ -153,8 +165,9 @@ export function createInitialAircraftState(
       tickCount: 0,
     },
     atmosphere: atm,
+    environment,
     kinematics: {
-      positionNedM: { x: 0, y: 0, z: -atm.altitudeM },
+      positionNedM: initialNedPos,
       velocityBodyMps: {
         x: knotsToMps(tasKt) * Math.cos(alphaRad),
         y: 0,
@@ -181,11 +194,15 @@ export function createInitialAircraftState(
       spoilersFrac: 0,
       gearExtension: preset.gearExtended ? 1 : 0,
       n1Percent: [preset.n1Percent, preset.n1Percent],
+      previewActive: false,
     },
     systems: createInitialSystemsState(scenarioId),
     viewOptions: {
       cameraPreset: 'overview',
       xrayMode: false,
+      renderMode: 'solid',
+      explodedFactor: 0,
+      isolatedPart: 'all',
       showBodyAxes: false,
       showDimensions: false,
       showAeroVectors: false,
@@ -255,6 +272,12 @@ export class SimulationKernel {
         const altFt = cmd.altitudeFt ?? this.state.atmosphere.altitudeFt;
         const deltaIsa = cmd.deltaIsaC ?? this.state.atmosphere.deltaIsaC;
         const tasKt = clamp(cmd.tasKt ?? this.state.kinematics.tasKt, 0, 560);
+        if (cmd.windDirDeg !== undefined) {
+          this.state.environment.windDirDeg = ((Math.round(cmd.windDirDeg) % 360) + 360) % 360;
+        }
+        if (cmd.windKt !== undefined) {
+          this.state.environment.windKt = clamp(cmd.windKt, 0, 140);
+        }
         const atm = computeAtmosphere(altFt, deltaIsa);
         this.state.atmosphere = atm;
         this.state.kinematics.tasKt = tasKt;
@@ -327,13 +350,31 @@ export class SimulationKernel {
           s.n1Percent = [n1, n1];
           this.n1PreviewOverride = true;
         }
+        s.previewActive = this.surfacePreviewBypass || this.n1PreviewOverride;
         break;
       }
       case 'SET_VIEW_OPTIONS': {
+        const prev = this.state.viewOptions;
+        let nextRenderMode = cmd.renderMode ?? prev.renderMode;
+        let nextXray = cmd.xrayMode ?? prev.xrayMode;
+        if (cmd.renderMode !== undefined) {
+          nextXray = cmd.renderMode === 'xray';
+        } else if (cmd.xrayMode !== undefined) {
+          nextRenderMode = cmd.xrayMode
+            ? 'xray'
+            : prev.renderMode === 'xray'
+              ? 'solid'
+              : prev.renderMode;
+        }
         this.state.viewOptions = {
-          ...this.state.viewOptions,
+          ...prev,
           ...(cmd.cameraPreset !== undefined ? { cameraPreset: cmd.cameraPreset } : {}),
-          ...(cmd.xrayMode !== undefined ? { xrayMode: cmd.xrayMode } : {}),
+          xrayMode: nextXray,
+          renderMode: nextRenderMode,
+          ...(cmd.explodedFactor !== undefined
+            ? { explodedFactor: clamp(cmd.explodedFactor, 0, 1) }
+            : {}),
+          ...(cmd.isolatedPart !== undefined ? { isolatedPart: cmd.isolatedPart } : {}),
           ...(cmd.showBodyAxes !== undefined ? { showBodyAxes: cmd.showBodyAxes } : {}),
           ...(cmd.showDimensions !== undefined ? { showDimensions: cmd.showDimensions } : {}),
           ...(cmd.showAeroVectors !== undefined
@@ -534,6 +575,11 @@ export class SimulationKernel {
               ecs.manualVsTargetFpm = clamp(cmd.value, -1500, 1500);
             }
             break;
+          case 'landingElev':
+            if (typeof cmd.value === 'number') {
+              ecs.landingElevFt = clamp(Math.round(cmd.value / 100) * 100, -1000, 14000);
+            }
+            break;
         }
         harmonizeSystems = true;
         break;
@@ -562,6 +608,7 @@ export class SimulationKernel {
       }
       case 'SYS_PROP_CONTROL': {
         this.n1PreviewOverride = false;
+        this.state.surfaces.previewActive = this.surfacePreviewBypass;
         if (cmd.modeSelector !== undefined) {
           sys.propulsion.modeSelector = cmd.modeSelector;
         }
@@ -620,6 +667,7 @@ export class SimulationKernel {
             gb.gearLeverDown =
               typeof cmd.value === 'boolean' ? cmd.value : !gb.gearLeverDown;
             this.surfacePreviewBypass = false;
+            this.state.surfaces.previewActive = this.n1PreviewOverride;
             this.targetGearExtension = gb.gearLeverDown ? 1 : 0;
             break;
           case 'antiSkid':
@@ -719,11 +767,12 @@ export class SimulationKernel {
           cmd.roll !== undefined ? clamp(cmd.roll, -1, 1) : fc.sidestick.roll;
         fc.sidestick = { pitch: nextPitch, roll: nextRoll };
 
-        // Map stick commands onto surface deflections when hydraulic / FBW is available
-        const hydAvail = fc.activeLaw !== 'MECH_BACKUP';
-        if (hydAvail) {
-          const authority = fc.activeLaw === 'NORMAL' ? 1 : 0.78;
+        // Map stick commands onto surface deflections respecting per-surface hydraulic channels
+        const authority = fc.activeLaw === 'NORMAL' ? 1 : 0.78;
+        if (fc.elevatorsPowered) {
           this.state.surfaces.elevatorDeg = clamp(-nextPitch * 18 * authority, -30, 17);
+        }
+        if (fc.aileronsPowered) {
           const ail = clamp(nextRoll * 22 * authority, -25, 25);
           this.state.surfaces.aileronLeftDeg = ail;
           this.state.surfaces.aileronRightDeg = -ail;
@@ -744,6 +793,7 @@ export class SimulationKernel {
         this.targetFlapDeg = FLAP_SCHEDULE[cfg].flapDeg;
         this.targetSlatDeg = FLAP_SCHEDULE[cfg].slatDeg;
         this.surfacePreviewBypass = false;
+        this.state.surfaces.previewActive = this.n1PreviewOverride;
         if (cmd.spoilersFrac !== undefined) {
           this.state.surfaces.spoilersFrac = clamp(cmd.spoilersFrac, 0, 1);
         }
@@ -758,6 +808,25 @@ export class SimulationKernel {
       case 'SYS_ANTI_ICE_SWITCH': {
         const ice = sys.antiIce;
         ice[cmd.target] = cmd.value ?? !ice[cmd.target];
+        harmonizeSystems = true;
+        break;
+      }
+      case 'SYS_DOOR_CONTROL': {
+        const d = sys.doors;
+        switch (cmd.target) {
+          case 'fwdCabin':
+            d.fwdCabinClosed = cmd.value ?? !d.fwdCabinClosed;
+            break;
+          case 'aftCabin':
+            d.aftCabinClosed = cmd.value ?? !d.aftCabinClosed;
+            break;
+          case 'cargo':
+            d.cargoClosed = cmd.value ?? !d.cargoClosed;
+            break;
+          case 'slides':
+            d.slidesArmed = cmd.value ?? !d.slidesArmed;
+            break;
+        }
         harmonizeSystems = true;
         break;
       }
@@ -815,22 +884,33 @@ export class SimulationKernel {
         this.state.systems.propulsion.engines[1].n1Pct,
       ];
     }
+    s.previewActive = this.surfacePreviewBypass || this.n1PreviewOverride;
+
+    const hyd = this.state.systems.hydraulic;
+    const flapHydChannels = (hyd.availGreen > 0.5 ? 1 : 0) + (hyd.availYellow > 0.5 ? 1 : 0);
+    const slatHydChannels = (hyd.availGreen > 0.5 ? 1 : 0) + (hyd.availBlue > 0.5 ? 1 : 0);
 
     const flapCanMove =
       this.surfacePreviewBypass || this.state.systems.flightControls.flapsPowered;
     const slatCanMove =
       this.surfacePreviewBypass || this.state.systems.flightControls.slatsPowered;
+    // Gear retraction requires Green; gravity alternate extension permits extending DOWN without Green
     const gearCanMove =
-      this.surfacePreviewBypass || this.state.systems.hydraulic.availGreen > 0.5;
+      this.surfacePreviewBypass ||
+      hyd.availGreen > 0.5 ||
+      (this.targetGearExtension === 1 && s.gearExtension < 1);
 
     if (flapCanMove) {
-      s.flapDeg = moveToward(s.flapDeg, this.targetFlapDeg, 4.5 * dt);
+      const rate = this.surfacePreviewBypass || flapHydChannels >= 2 ? 4.5 : 2.25;
+      s.flapDeg = moveToward(s.flapDeg, this.targetFlapDeg, rate * dt);
     }
     if (slatCanMove) {
-      s.slatDeg = moveToward(s.slatDeg, this.targetSlatDeg, 3.8 * dt);
+      const rate = this.surfacePreviewBypass || slatHydChannels >= 2 ? 3.8 : 1.9;
+      s.slatDeg = moveToward(s.slatDeg, this.targetSlatDeg, rate * dt);
     }
     if (gearCanMove) {
-      s.gearExtension = moveToward(s.gearExtension, this.targetGearExtension, 0.18 * dt);
+      const gearRate = !this.surfacePreviewBypass && hyd.availGreen < 0.5 ? 0.09 : 0.18;
+      s.gearExtension = moveToward(s.gearExtension, this.targetGearExtension, gearRate * dt);
     }
 
     stepFlightDynamics(this.state, dt);

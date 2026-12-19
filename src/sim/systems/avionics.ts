@@ -151,6 +151,33 @@ export function stepAvionicsSystem(
         message: `F/CTL ${sys.flightControls.activeLaw} LAW (PROT LOST)`,
       });
     }
+    if (sys.antiIce.icingSeverity > 0.25 && !sys.antiIce.wing) {
+      alerts.push({
+        id: 'ICE_DETECTED',
+        level: 'CAUTION',
+        system: 'ANTI ICE',
+        message: 'ICE DETECTED — SELECT WING ANTI-ICE ON',
+      });
+    }
+    if (sys.gearBrakes.overspeedCaution) {
+      alerts.push({
+        id: 'GEAR_OVERSPEED',
+        level: 'CAUTION',
+        system: 'L/G',
+        message: 'L/G GEAR NOT UP / V_LE 280 KT EXCEEDED',
+      });
+    }
+    if (
+      (!sys.doors.fwdCabinClosed || !sys.doors.aftCabinClosed || !sys.doors.cargoClosed) &&
+      (!onGround || sys.propulsion.engines.some((e) => e.phase === 'RUNNING'))
+    ) {
+      alerts.push({
+        id: 'DOOR_NOT_CLOSED',
+        level: 'CAUTION',
+        system: 'DOOR',
+        message: 'DOOR NOT CLOSED — CHECK CABIN & CARGO DOORS',
+      });
+    }
   }
 
   // Memos (only displayed when aircraft electrical DC_BAT or EWD is powered, plus EXT PWR AVAIL)
@@ -190,6 +217,14 @@ export function stepAvionicsSystem(
         ]
           .filter(Boolean)
           .join(' · '),
+      });
+    }
+    if (sys.electrical.galleyShed) {
+      alerts.push({
+        id: 'MEMO_GALLEY_SHED',
+        level: 'MEMO',
+        system: 'ELEC',
+        message: 'GALLEY SHED',
       });
     }
   }

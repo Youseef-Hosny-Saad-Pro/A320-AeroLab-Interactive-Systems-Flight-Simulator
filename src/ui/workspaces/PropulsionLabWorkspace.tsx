@@ -12,11 +12,67 @@ interface PropulsionLabWorkspaceProps {
 }
 
 export function PropulsionLabWorkspace({ state }: PropulsionLabWorkspaceProps) {
-  const [n1Pct, setN1Pct] = useState<number>(84.5);
-  const [altitudeFt, setAltitudeFt] = useState<number>(35000);
-  const [mach, setMach] = useState<number>(0.78);
-  const [deltaIsaC, setDeltaIsaC] = useState<number>(0);
-  const [bleedExtractionOn, setBleedExtractionOn] = useState<boolean>(true);
+  const [liveLinked, setLiveLinked] = useState<boolean>(true);
+  const [manualN1Pct, setManualN1Pct] = useState<number>(84.5);
+  const [manualAltitudeFt, setManualAltitudeFt] = useState<number>(35000);
+  const [manualMach, setManualMach] = useState<number>(0.78);
+  const [manualDeltaIsaC, setManualDeltaIsaC] = useState<number>(0);
+  const [manualBleedOn, setManualBleedOn] = useState<boolean>(true);
+
+  const liveN1 = Math.max(
+    19.5,
+    Number(
+      (
+        (state.systems.propulsion.engines[0].n1Pct +
+          state.systems.propulsion.engines[1].n1Pct) /
+        2
+      ).toFixed(1),
+    ),
+  );
+  const liveAlt = Math.round(state.atmosphere.altitudeFt);
+  const liveMach = Number(Math.min(0.85, state.kinematics.mach).toFixed(2));
+  const liveDeltaIsa = Math.round(state.atmosphere.deltaIsaC);
+  const liveBleed =
+    state.systems.pneumatic.eng1BleedSwitch || state.systems.pneumatic.eng2BleedSwitch;
+
+  const n1Pct = liveLinked ? liveN1 : manualN1Pct;
+  const altitudeFt = liveLinked ? liveAlt : manualAltitudeFt;
+  const mach = liveLinked ? liveMach : manualMach;
+  const deltaIsaC = liveLinked ? liveDeltaIsa : manualDeltaIsaC;
+  const bleedExtractionOn = liveLinked ? liveBleed : manualBleedOn;
+
+  const detachToManual = () => {
+    if (liveLinked) {
+      setManualN1Pct(liveN1);
+      setManualAltitudeFt(liveAlt);
+      setManualMach(liveMach);
+      setManualDeltaIsaC(liveDeltaIsa);
+      setManualBleedOn(liveBleed);
+      setLiveLinked(false);
+    }
+  };
+
+  const setN1Pct = (v: number) => {
+    detachToManual();
+    setManualN1Pct(v);
+  };
+  const setAltitudeFt = (v: number) => {
+    detachToManual();
+    setManualAltitudeFt(v);
+  };
+  const setMach = (v: number) => {
+    detachToManual();
+    setManualMach(v);
+  };
+  const setDeltaIsaC = (v: number) => {
+    detachToManual();
+    setManualDeltaIsaC(v);
+  };
+  const setBleedExtractionOn = (v: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof v === 'function' ? v(bleedExtractionOn) : v;
+    detachToManual();
+    setManualBleedOn(next);
+  };
 
   const cycle = useMemo(
     () =>
@@ -42,20 +98,12 @@ export function PropulsionLabWorkspace({ state }: PropulsionLabWorkspaceProps) {
   );
 
   const syncFromLiveAircraft = () => {
-    const liveN1 = Math.max(
-      19.5,
-      (state.systems.propulsion.engines[0].n1Pct +
-        state.systems.propulsion.engines[1].n1Pct) /
-        2,
-    );
-    setN1Pct(Number(liveN1.toFixed(1)));
-    setAltitudeFt(Math.round(state.atmosphere.altitudeFt));
-    setMach(Number(Math.min(0.85, state.kinematics.mach).toFixed(2)));
-    setDeltaIsaC(Math.round(state.atmosphere.deltaIsaC));
-    setBleedExtractionOn(
-      state.systems.pneumatic.eng1BleedSwitch ||
-        state.systems.pneumatic.eng2BleedSwitch,
-    );
+    setManualN1Pct(liveN1);
+    setManualAltitudeFt(liveAlt);
+    setManualMach(liveMach);
+    setManualDeltaIsaC(liveDeltaIsa);
+    setManualBleedOn(liveBleed);
+    setLiveLinked(true);
   };
 
   const applyToLiveSim = () => {
@@ -108,9 +156,9 @@ export function PropulsionLabWorkspace({ state }: PropulsionLabWorkspaceProps) {
   const bypassBranchPath = `M ${mapTsX(coreStations[1].entropyProxy).toFixed(1)} ${mapTsY(coreStations[1].tempK).toFixed(1)} L ${mapTsX(bypassStation.entropyProxy).toFixed(1)} ${mapTsY(bypassStation.tempK).toFixed(1)}`;
 
   const stationLabelOffset: Record<string, { dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }> = {
-    '0': { dx: 0, dy: -12, anchor: 'start' },
-    '2': { dx: 6, dy: 16, anchor: 'start' },
-    '25': { dx: 10, dy: -8, anchor: 'start' },
+    '0': { dx: -2, dy: -16, anchor: 'start' },
+    '2': { dx: 4, dy: 18, anchor: 'start' },
+    '25': { dx: 14, dy: -2, anchor: 'start' },
     '3': { dx: 0, dy: -11, anchor: 'middle' },
     '4': { dx: 0, dy: -11, anchor: 'middle' },
     '45': { dx: -8, dy: 16, anchor: 'end' },
@@ -211,10 +259,14 @@ export function PropulsionLabWorkspace({ state }: PropulsionLabWorkspaceProps) {
           <button
             type="button"
             onClick={syncFromLiveAircraft}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0b111a] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-500"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+              liveLinked
+                ? 'border-emerald-500/70 bg-emerald-950/60 text-emerald-300'
+                : 'border-amber-500/60 bg-[#0b111a] text-amber-300 hover:border-sky-500'
+            }`}
           >
-            <RefreshCw className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-            <span>Sync From Live Aircraft</span>
+            <RefreshCw className={`h-3.5 w-3.5 ${liveLinked ? 'text-emerald-400' : 'text-amber-400'}`} aria-hidden="true" />
+            <span>{liveLinked ? 'Live Aircraft Linked' : 'Sandbox · Re-Link Live'}</span>
           </button>
 
           <button

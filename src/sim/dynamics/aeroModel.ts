@@ -24,6 +24,7 @@ export interface AeroEvaluationInput {
   bodyRatesRadPerSec: { p: number; q: number; r: number };
   alphaProtActive: boolean;
   highSpeedProtActive: boolean;
+  icingSeverity?: number;
 }
 
 export interface AeroMomentsNm {
@@ -59,6 +60,7 @@ export function computeAerodynamics(input: AeroEvaluationInput): AeroEvaluationR
 
   const flapFrac = clamp(input.flapDeg / 40, 0, 1);
   const slatFrac = clamp(input.slatDeg / 27, 0, 1);
+  const icing = clamp(input.icingSeverity ?? 0, 0, 1);
   const qBar = Math.max(0, input.dynamicPressurePa);
   const vSafe = Math.max(12, input.tasMps);
 
@@ -66,10 +68,10 @@ export function computeAerodynamics(input: AeroEvaluationInput): AeroEvaluationR
   const machClamped = clamp(input.mach, 0, 0.86);
   const pgFactor = 1 / Math.sqrt(Math.max(0.26, 1 - machClamped * machClamped));
 
-  // Lift curve slope & zero-alpha lift offset
-  const clAlphaPerRad = 5.15 * Math.min(1.42, 0.88 + 0.14 * pgFactor);
-  const cl0 = 0.16 + 0.58 * flapFrac + 0.14 * slatFrac - 0.18 * input.spoilersFrac;
-  const stallAlphaDeg = 14.2 + 2.4 * slatFrac - 1.4 * input.spoilersFrac;
+  // Lift curve slope & zero-alpha lift offset (icing degrades max camber & stall AoA)
+  const clAlphaPerRad = 5.15 * Math.min(1.42, 0.88 + 0.14 * pgFactor) * (1 - 0.08 * icing);
+  const cl0 = 0.16 + 0.58 * flapFrac + 0.14 * slatFrac - 0.18 * input.spoilersFrac - 0.08 * icing;
+  const stallAlphaDeg = 14.2 + 2.4 * slatFrac - 1.4 * input.spoilersFrac - 3.4 * icing;
 
   const alphaRad = clamp(input.alphaDeg, -25, 35) * DEG_TO_RAD;
   const betaRad = clamp(input.betaDeg, -30, 30) * DEG_TO_RAD;
@@ -106,8 +108,8 @@ export function computeAerodynamics(input: AeroEvaluationInput): AeroEvaluationR
   const eOswald = 0.82 - 0.06 * flapFrac;
   const inducedK = (1 - 0.36 * groundEffectFactor) / (Math.PI * ar * eOswald);
 
-  // Parasitic, configuration, wave, and post-stall drag [APPROX]
-  const cd0Clean = 0.0205;
+  // Parasitic, configuration, icing, wave, and post-stall drag [APPROX]
+  const cd0Clean = 0.0205 + 0.019 * icing;
   const cdFlap = 0.062 * flapFrac + 0.012 * slatFrac;
   const cdGear = 0.021 * clamp(input.gearExtension, 0, 1);
   const cdSpoiler = 0.058 * clamp(input.spoilersFrac, 0, 1);

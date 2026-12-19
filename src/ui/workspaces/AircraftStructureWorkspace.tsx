@@ -10,11 +10,42 @@ interface AircraftStructureWorkspaceProps {
 export function AircraftStructureWorkspace({
   state,
 }: AircraftStructureWorkspaceProps) {
-  const [totalMassKg, setTotalMassKg] = useState<number>(66000);
-  const [fuelPerWingKg, setFuelPerWingKg] = useState<number>(4500);
-  const [loadFactorNz, setLoadFactorNz] = useState<number>(1.0);
-  const [cabinDiffPsi, setCabinDiffPsi] = useState<number>(8.06);
+  const [liveLinked, setLiveLinked] = useState<boolean>(true);
+  const [manualTotalMassKg, setManualTotalMassKg] = useState<number>(66000);
+  const [manualFuelPerWingKg, setManualFuelPerWingKg] = useState<number>(4500);
+  const [manualLoadFactorNz, setManualLoadFactorNz] = useState<number>(1.0);
+  const [manualCabinDiffPsi, setManualCabinDiffPsi] = useState<number>(8.06);
   const [selectedSpanIdx, setSelectedSpanIdx] = useState<number>(0);
+
+  const liveTotalMass = Math.round(state.massBalance.totalMassKg);
+  const liveFuelPerWing = Math.round(
+    (state.massBalance.fuelWingLeftKg + state.massBalance.fuelWingRightKg) / 2,
+  );
+  const liveNz = Number(
+    Math.max(-1.0, Math.min(2.5, state.flightDynamics.aero.loadFactorNz)).toFixed(2),
+  );
+  const livePsi = Number(
+    Math.max(0, Math.min(8.5, state.systems.ecs.diffPsi)).toFixed(2),
+  );
+
+  const totalMassKg = liveLinked ? liveTotalMass : manualTotalMassKg;
+  const fuelPerWingKg = liveLinked ? liveFuelPerWing : manualFuelPerWingKg;
+  const loadFactorNz = liveLinked ? liveNz : manualLoadFactorNz;
+  const cabinDiffPsi = liveLinked ? livePsi : manualCabinDiffPsi;
+
+  const detachToManual = () => {
+    if (liveLinked) {
+      setManualTotalMassKg(liveTotalMass);
+      setManualFuelPerWingKg(liveFuelPerWing);
+      setManualLoadFactorNz(liveNz);
+      setManualCabinDiffPsi(livePsi);
+      setLiveLinked(false);
+    }
+  };
+  const setTotalMassKg = (v: number) => { detachToManual(); setManualTotalMassKg(v); };
+  const setFuelPerWingKg = (v: number) => { detachToManual(); setManualFuelPerWingKg(v); };
+  const setLoadFactorNz = (v: number) => { detachToManual(); setManualLoadFactorNz(v); };
+  const setCabinDiffPsi = (v: number) => { detachToManual(); setManualCabinDiffPsi(v); };
 
   const analysis = useMemo(
     () =>
@@ -28,18 +59,11 @@ export function AircraftStructureWorkspace({
   );
 
   const syncFromLiveAircraft = () => {
-    const avgWingFuel =
-      (state.massBalance.fuelWingLeftKg + state.massBalance.fuelWingRightKg) / 2;
-    setTotalMassKg(Math.round(state.massBalance.totalMassKg));
-    setFuelPerWingKg(Math.round(avgWingFuel));
-    setLoadFactorNz(
-      Number(
-        Math.max(-1.0, Math.min(2.5, state.flightDynamics.aero.loadFactorNz)).toFixed(2),
-      ),
-    );
-    setCabinDiffPsi(
-      Number(Math.max(0, Math.min(8.5, state.systems.ecs.diffPsi)).toFixed(2)),
-    );
+    setManualTotalMassKg(liveTotalMass);
+    setManualFuelPerWingKg(liveFuelPerWing);
+    setManualLoadFactorNz(liveNz);
+    setManualCabinDiffPsi(livePsi);
+    setLiveLinked(true);
   };
 
   // Bending Moment Chart coordinates
@@ -173,10 +197,14 @@ export function AircraftStructureWorkspace({
           <button
             type="button"
             onClick={syncFromLiveAircraft}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              liveLinked
+                ? 'border-emerald-500/70 bg-emerald-950/60 text-emerald-300'
+                : 'border-amber-500/60 bg-amber-950/40 text-amber-300 hover:bg-sky-900/60'
+            }`}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sync From Live Aircraft</span>
+            <span>{liveLinked ? 'Live Aircraft Linked' : 'Sandbox · Re-Link Live'}</span>
           </button>
         </div>
       </section>
@@ -403,7 +431,7 @@ export function AircraftStructureWorkspace({
                 Cantilevered Spar Elastic Deflection Profile
               </h2>
               <span className="font-mono text-xs text-sky-400 tabular-nums" data-testid="wingtip-deflection-readout">
-                Tip δ = {analysis.tipDeflectionM >= 0 ? '+' : ''}{analysis.tipDeflectionM.toFixed(2)} m
+                Tip δ = {analysis.tipDeflectionM >= 0 ? '+' : ''}{analysis.tipDeflectionM.toFixed(2)} m · Twist θ = {analysis.peakTwistDeg >= 0 ? '+' : ''}{analysis.peakTwistDeg.toFixed(2)}°
               </span>
             </div>
 
@@ -530,7 +558,8 @@ export function AircraftStructureWorkspace({
                     <th className="py-1.5 pr-2 text-right">V (kN)</th>
                     <th className="py-1.5 pr-2 text-right text-sky-400">M (MN·m)</th>
                     <th className="py-1.5 pr-2 text-right">Stress</th>
-                    <th className="py-1.5 text-right">δ (m)</th>
+                    <th className="py-1.5 pr-2 text-right">δ (m)</th>
+                    <th className="py-1.5 text-right">θ (°)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -550,7 +579,8 @@ export function AircraftStructureWorkspace({
                         {s.bendingMnM.toFixed(3)}
                       </td>
                       <td className="py-1.5 pr-2 text-right">{s.stressMpa.toFixed(1)} MPa</td>
-                      <td className="py-1.5 text-right">{s.deflectionM.toFixed(3)}</td>
+                      <td className="py-1.5 pr-2 text-right">{s.deflectionM.toFixed(3)}</td>
+                      <td className="py-1.5 text-right text-amber-300">{s.twistDeg.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>

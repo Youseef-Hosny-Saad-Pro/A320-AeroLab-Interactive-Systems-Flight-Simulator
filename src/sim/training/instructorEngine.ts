@@ -10,28 +10,51 @@ import type {
 } from './trainingTypes';
 
 function summarizeLiveCondition(state: AircraftState): string {
-  const { electrical, apu, pneumatic, propulsion, flightControls, avionics } =
+  const { electrical, apu, pneumatic, propulsion, flightControls, avionics, antiIce } =
     state.systems;
-  const { kinematics, atmosphere, flightDynamics } = state;
+  const { kinematics, atmosphere, flightDynamics, environment, massBalance } = state;
   const { aero } = flightDynamics;
 
+  const notes: string[] = [];
+  const thrustDiffKn = propulsion.engines[0].thrustKn - propulsion.engines[1].thrustKn;
+  if (Math.abs(thrustDiffKn) > 20) {
+    const liveSide = thrustDiffKn > 0 ? 'ENG1' : 'ENG2';
+    notes.push(`OEI asymmetric thrust (${Math.abs(thrustDiffKn).toFixed(0)} kN delta — apply rudder trim toward ${liveSide})`);
+  }
+  if (antiIce.icingSeverity > 0.15) {
+    notes.push(
+      `Wing icing ${Math.round(antiIce.icingSeverity * 100)}%${antiIce.wing ? ' (thermal WAI clearing)' : ' — turn Wing Anti-Ice ON'}`,
+    );
+  }
+  if (!avionics.fcu.baroStd && Math.abs(avionics.fcu.baroHpa - 1013) >= 2) {
+    notes.push(`QNH ${avionics.fcu.baroHpa} hPa offset (${Math.round((avionics.fcu.baroHpa - 1013) * 27.3)} ft)`);
+  }
+  if (!kinematics.onGround && environment.windKt >= 10) {
+    notes.push(`Wind ${environment.windDirDeg}°/${Math.round(environment.windKt)} kt (GS ${Math.round(flightDynamics.groundSpeedKt)} vs TAS ${Math.round(kinematics.tasKt)} kt)`);
+  }
+  const fuelDiffKg = massBalance.fuelWingLeftKg - massBalance.fuelWingRightKg;
+  if (Math.abs(fuelDiffKg) > 300) {
+    notes.push(`Fuel imbalance ${Math.round(Math.abs(fuelDiffKg))} kg (use X-FEED to balance)`);
+  }
+  const suffix = notes.length > 0 ? ` · ${notes.join(' · ')}` : '';
+
   if (aero.inStall) {
-    return `Aerodynamic STALL active (α = ${kinematics.alphaDeg.toFixed(1)}° > α_stall ${aero.stallAlphaDeg.toFixed(1)}°, ${flightControls.activeLaw} Law). Lift has rolled off to C_L ${aero.cl.toFixed(2)}.`;
+    return `Aerodynamic STALL active (α = ${kinematics.alphaDeg.toFixed(1)}° > α_stall ${aero.stallAlphaDeg.toFixed(1)}°, ${flightControls.activeLaw} Law). Lift has rolled off to C_L ${aero.cl.toFixed(2)}.${suffix}`;
   }
   if (aero.alphaProtActive) {
-    return `Normal Law α_prot active (α = ${kinematics.alphaDeg.toFixed(1)}°, margin ${aero.stallMarginDeg.toFixed(1)}°). ELAC pitch law limits AoA below stall.`;
+    return `Normal Law α_prot active (α = ${kinematics.alphaDeg.toFixed(1)}°, margin ${aero.stallMarginDeg.toFixed(1)}°). ELAC pitch law limits AoA below stall.${suffix}`;
   }
   if (electrical.ratDeployed) {
-    return `Emergency Electrical config: RAT deployed & EMER GEN supplying AC_ESS (${Math.round(electrical.buses.AC_ESS.voltageV)}V). Main AC1/AC2 shed.`;
+    return `Emergency Electrical config: RAT deployed & EMER GEN supplying AC_ESS (${Math.round(electrical.buses.AC_ESS.voltageV)}V). Main AC1/AC2 shed.${suffix}`;
   }
   if (!electrical.buses.AC1.energized && !electrical.buses.AC_ESS.energized) {
-    return `Aircraft electrical buses unpowered (${electrical.bat1On || electrical.bat2On ? 'DC BAT standby only' : 'Cold & Dark'}).`;
+    return `Aircraft electrical buses unpowered (${electrical.bat1On || electrical.bat2On ? 'DC BAT standby only' : 'Cold & Dark'}).${suffix}`;
   }
   if (kinematics.onGround) {
     const runningCount = propulsion.engines.filter((e) => e.phase === 'RUNNING').length;
-    return `On ground · CAS ${Math.round(kinematics.casKt)} kt · Engines running ${runningCount}/2 · APU ${apu.phase} · Bleed L ${Math.round(pneumatic.leftDuctPsi)} psi · Law ${flightControls.activeLaw}.`;
+    return `On ground · CAS ${Math.round(kinematics.casKt)} kt · Engines running ${runningCount}/2 · APU ${apu.phase} · Bleed L ${Math.round(pneumatic.leftDuctPsi)} psi · Law ${flightControls.activeLaw}.${suffix}`;
   }
-  return `In flight at ${Math.round(atmosphere.altitudeFt).toLocaleString()} ft · ${Math.round(kinematics.casKt)} kt (M${kinematics.mach.toFixed(2)}) · L/D ${aero.liftToDrag.toFixed(1)} · ${flightControls.activeLaw} Law · ${avionics.ap1Engaged ? 'AP1 ENGAGED' : 'MANUAL'}.`;
+  return `In flight at ${Math.round(atmosphere.altitudeFt).toLocaleString()} ft · ${Math.round(kinematics.casKt)} kt (M${kinematics.mach.toFixed(2)}) · L/D ${aero.liftToDrag.toFixed(1)} · ${flightControls.activeLaw} Law · ${avionics.ap1Engaged ? 'AP1 ENGAGED' : 'MANUAL'}.${suffix}`;
 }
 
 function answerDiagnosticTopic(
